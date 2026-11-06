@@ -1,5 +1,6 @@
-variable "name" {
-  type = string
+variable "env" {
+  description = "Environment name used in resource names, e.g. vpc-prod, sb-prod-us-central1."
+  type        = string
 }
 
 variable "region" {

@@ -1,12 +1,12 @@
 resource "google_compute_network" "this" {
-  name                    = var.name
+  name                    = "vpc-${var.env}"
   auto_create_subnetworks = false
   routing_mode            = "REGIONAL"
 }
 
 # Cloud Run reaches into this subnet via Direct VPC egress (no connector VMs).
 resource "google_compute_subnetwork" "this" {
-  name                     = "${var.name}-${var.region}"
+  name                     = "sb-${var.env}-${var.region}"
   network                  = google_compute_network.this.id
   region                   = var.region
   ip_cidr_range            = var.subnet_cidr
@@ -26,7 +26,7 @@ resource "google_compute_subnetwork" "this" {
 # this VPC. The reserved range and peering are free.
 # ---------------------------------------------------------------------------
 resource "google_compute_global_address" "private_services" {
-  name          = "${var.name}-private-services"
+  name          = "psa-${var.env}"
   network       = google_compute_network.this.id
   purpose       = "VPC_PEERING"
   address_type  = "INTERNAL"
@@ -49,14 +49,14 @@ resource "google_service_networking_connection" "private_services" {
 # ---------------------------------------------------------------------------
 resource "google_compute_router" "this" {
   count   = var.enable_nat ? 1 : 0
-  name    = "${var.name}-${var.region}"
+  name    = "cr-${var.env}-${var.region}"
   network = google_compute_network.this.id
   region  = var.region
 }
 
 resource "google_compute_router_nat" "this" {
   count                              = var.enable_nat ? 1 : 0
-  name                               = "${var.name}-${var.region}"
+  name                               = "nat-${var.env}-${var.region}"
   router                             = google_compute_router.this[0].name
   region                             = var.region
   nat_ip_allocate_option             = "AUTO_ONLY"

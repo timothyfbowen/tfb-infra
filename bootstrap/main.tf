@@ -166,7 +166,7 @@ resource "google_service_account_iam_member" "apply_wif" {
 # ---------------------------------------------------------------------------
 resource "google_billing_budget" "monthly" {
   billing_account = var.billing_account
-  display_name    = "tfb monthly total"
+  display_name    = "monthly total"
 
   budget_filter {
     projects = ["projects/${data.google_project.this.number}"]
