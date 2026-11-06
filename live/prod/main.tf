@@ -1,0 +1,50 @@
+module "network" {
+  source = "../../modules/network"
+
+  name       = "tfb-prod"
+  region     = var.region
+  enable_nat = var.enable_nat
+}
+
+module "dns" {
+  source = "../../modules/dns"
+
+  domain_name = var.domain_name
+  records     = var.dns_records
+}
+
+module "media" {
+  source = "../../modules/media"
+
+  project_id     = var.project_id
+  region         = var.region
+  name_prefix    = var.project_id
+  upload_origins = ["https://${var.domain_name}", "https://www.${var.domain_name}"]
+}
+
+# Container images for every app in this project. Small enough not to need
+# its own module.
+resource "google_artifact_registry_repository" "containers" {
+  repository_id = "containers"
+  location      = var.region
+  format        = "DOCKER"
+  description   = "Application container images"
+
+  cleanup_policy_dry_run = false
+
+  cleanup_policies {
+    id     = "keep-recent"
+    action = "KEEP"
+    most_recent_versions {
+      keep_count = 10
+    }
+  }
+
+  cleanup_policies {
+    id     = "delete-old"
+    action = "DELETE"
+    condition {
+      older_than = "2592000s" # 30 days
+    }
+  }
+}

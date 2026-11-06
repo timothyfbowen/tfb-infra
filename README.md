@@ -1,2 +1,75 @@
 # tfb-tofurkey
-Infrastructure repo for open tofu stuff
+
+Foundation infrastructure (OpenTofu, Google Cloud) shared by everything hosted
+under timothyfbowen.com. App-specific infrastructure (Cloud Run services,
+Cloud SQL, the image resize job, ...) lives in each app's repo and reads this
+layer's outputs via remote state.
+
+## Layout
+
+```
+bootstrap/        APIs, state bucket, GitHub workload identity federation, budget. Applied once, locally.
+modules/network/  VPC, subnet, private services access (for Cloud SQL), optional Cloud NAT
+modules/dns/      Cloud DNS zone (DNSSEC on) and static records (Workspace mail etc.)
+modules/media/    Image buckets (originals, renditions) and the resize job's service account
+live/prod/        Composes the modules plus Artifact Registry for the prod environment
+.github/workflows CI: static checks + plan on PRs, manual gated apply
+```
+
+The original AWS version of this layer is kept on the `aws-foundation` branch.
+
+## Cost notes
+
+- Network, private services access, IAM and workload identity are free. Cloud
+  NAT is off by default (`enable_nat`); Cloud Run doesn't need it.
+- Cloud DNS zone: ~$0.20/month. Buckets are in `us-central1`, a Cloud Storage
+  always-free region.
+- Nothing is public: the org's domain-restricted sharing policy blocks
+  `allUsers`, so images are served through the app (and later a CDN).
+- `bootstrap/` creates a $25/month budget alert.
+
+## First-time setup
+
+Prereqs:
+- `brew install mise` and `eval "$(mise activate zsh)"` in `~/.zshrc`, then
+  `mise install` here for the pinned OpenTofu, tflint and trivy.
+- `brew install --cask gcloud-cli`, then (inside this repo so the `tfb`
+  configuration is active) `gcloud config configurations create tfb`,
+  `gcloud init` and `gcloud auth application-default login` with your
+  Workspace account. Note that application-default credentials are shared
+  across gcloud configurations; re-run the login if another project replaced them.
+- A project under the organization with billing linked:
+  `gcloud projects create <id> --organization=<org-id>` and
+  `gcloud billing projects link <id> --billing-account=<billing-id>`.
+
+Before pushing, run `mise run check` (fmt, validate, tflint, trivy), which is
+the same thing CI runs.
+
+1. **Bootstrap** (local state at first):
+   ```sh
+   cd bootstrap
+   tofu init
+   tofu apply -var project_id=<id> -var billing_account=<billing-id>
+   ```
+2. **Move bootstrap state into the bucket it just created.** Add to
+   `bootstrap/versions.tf`:
+   ```hcl
+   backend "gcs" {
+     prefix = "bootstrap"
+   }
+   ```
+   then `tofu init -migrate-state -backend-config="bucket=<state_bucket>"`.
+3. **Foundation:**
+   ```sh
+   cd live/prod
+   tofu init -backend-config="bucket=<state_bucket>"
+   tofu apply -var project_id=<id>
+   ```
+4. **Migrate DNS records before delegating.** Copy every existing record for
+   the domain (Workspace MX, SPF, DKIM, DMARC, site verification) into
+   `dns_records`, apply, and compare with `dig` against the new nameservers.
+   Only then set the `name_servers` output at the registrar. Skipping this
+   breaks email.
+5. **CI:** in GitHub repo settings, add variables `GCP_PROJECT_ID` and
+   `GCP_WORKLOAD_IDENTITY_PROVIDER` (bootstrap output), and an environment
+   named `production` with yourself as a required reviewer.
