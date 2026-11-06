@@ -1,0 +1,27 @@
+# Pinned tool versions, shared by local dev and CI. Run `mise install`.
+[tools]
+opentofu = "1.13.2"
+tflint = "0.64.0"
+trivy = "0.76.1"
+
+[tasks.fmt]
+run = "tofu fmt -recursive"
+
+[tasks.lint]
+run = "tflint --init && tflint --recursive"
+
+[tasks.scan]
+run = "trivy config --exit-code 1 --severity HIGH,CRITICAL ."
+
+[tasks.validate]
+description = "Validate every root module without touching remote state"
+run = """
+for dir in bootstrap live/prod; do
+  echo "==> $dir"
+  tofu -chdir=$dir init -backend=false -input=false >/dev/null && tofu -chdir=$dir validate || exit 1
+done
+"""
+
+[tasks.check]
+depends = ["validate", "lint", "scan"]
+run = "tofu fmt -check -recursive"

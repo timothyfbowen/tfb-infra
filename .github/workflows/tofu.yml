@@ -1,0 +1,62 @@
+name: tofu
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  id-token: write # OIDC token for AWS
+  contents: read
+  pull-requests: write
+
+env:
+  AWS_REGION: us-east-1
+  WORKDIR: live/prod
+
+jobs:
+  plan:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v5 # installs the versions pinned in mise.toml
+
+      # fmt, validate (both roots), tflint and trivy; no AWS access needed
+      - name: Static checks
+        run: mise run check
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/github-tofu-plan
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Init
+        working-directory: ${{ env.WORKDIR }}
+        run: tofu init -input=false -backend-config="bucket=tfb-tofurkey-tfstate-${{ vars.AWS_ACCOUNT_ID }}"
+
+      - name: Plan
+        working-directory: ${{ env.WORKDIR }}
+        run: tofu plan -input=false -no-color -lock-timeout=60s
+
+  # Manual apply from main, gated by the "production" GitHub environment
+  # (add yourself as a required reviewer in repo settings).
+  apply:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v5
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/github-tofu-apply
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Init
+        working-directory: ${{ env.WORKDIR }}
+        run: tofu init -input=false -backend-config="bucket=tfb-tofurkey-tfstate-${{ vars.AWS_ACCOUNT_ID }}"
+
+      - name: Apply
+        working-directory: ${{ env.WORKDIR }}
+        run: tofu apply -input=false -auto-approve -lock-timeout=60s
