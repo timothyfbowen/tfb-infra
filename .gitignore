@@ -16,6 +16,11 @@ crash.*.log
 *.tfvars
 *.tfvars.json
 
+# Exception: these hold only non-secret identifiers (project and billing
+# account IDs). Keep secrets out of them; use Secret Manager instead.
+!bootstrap/terraform.tfvars
+!live/prod/terraform.tfvars
+
 # Ignore override files as they are usually used to override resources locally and so
 # are not checked in
 override.tf
