@@ -13,8 +13,20 @@ modules/network/  VPC, subnet, private services access (for Cloud SQL), optional
 modules/dns/      Cloud DNS zone (DNSSEC on) and static records (Workspace mail etc.)
 modules/media/    Image buckets (originals, renditions) and the resize job's service account
 live/prod/        Composes the modules plus Artifact Registry for the prod environment
-.github/workflows CI: static checks + plan on PRs, manual gated apply
+.github/workflows CI/CD for live/prod (see below)
 ```
+
+## CI/CD
+
+| Trigger | What runs |
+|---|---|
+| Pull request | `mise run check`, then a plan posted as a PR comment (updated on each push) |
+| Merge to `main` | Re-plan and save the plan. Create/update-only plans apply automatically; any delete or replace waits for approval in the `production` environment. |
+| Weekly (Mon 13:00 UTC) | Drift check; opens or comments on a `drift` issue if live infra differs from `main` |
+
+`bootstrap/` is never applied by CI; it controls CI's own permissions.
+Actions are pinned to commit SHAs, and Renovate (`renovate.json`) opens
+weekly PRs for actions, mise tools, the tflint plugin and providers.
 
 The original AWS version of this layer is kept on the `aws-foundation` branch.
 
@@ -72,4 +84,5 @@ the same thing CI runs.
    breaks email.
 5. **CI:** in GitHub repo settings, add variables `GCP_PROJECT_ID` and
    `GCP_WORKLOAD_IDENTITY_PROVIDER` (bootstrap output), and an environment
-   named `production` with yourself as a required reviewer.
+   named `production` with yourself as a required reviewer. Install the
+   [Renovate GitHub App](https://github.com/apps/renovate) on this repo.
