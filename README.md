@@ -1,4 +1,4 @@
-# tfb-tofurkey
+# tfb-infra
 
 Foundation infrastructure (OpenTofu, Google Cloud) shared by everything hosted
 under timothyfbowen.com. App-specific infrastructure (Cloud Run services,
@@ -28,7 +28,7 @@ live/prod/        Composes the modules plus Artifact Registry for the prod envir
 Actions are pinned to commit SHAs, and Renovate (`renovate.json`) opens
 weekly PRs for actions, mise tools, the tflint plugin and providers.
 
-The original AWS version of this layer is kept on the `aws-foundation` branch.
+The original AWS version of this layer is kept on the `aws-foundation` branch for reference.
 
 ## Credentials and access
 

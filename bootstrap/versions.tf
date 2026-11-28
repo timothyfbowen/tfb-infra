@@ -28,7 +28,7 @@ provider "google" {
   billing_project       = var.project_id
 
   default_labels = {
-    project    = "tfb-tofurkey"
+    project    = "tfb-infra"
     layer      = "bootstrap"
     managed-by = "opentofu"
   }

@@ -26,5 +26,5 @@ variable "github_owner" {
 variable "github_repos" {
   description = "Repos allowed to authenticate from GitHub Actions (infra now, app repo later)."
   type        = list(string)
-  default     = ["tfb-tofurkey"]
+  default     = ["tfb-infra"]
 }

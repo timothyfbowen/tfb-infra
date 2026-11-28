@@ -20,7 +20,7 @@ provider "google" {
   region  = var.region
 
   default_labels = {
-    project     = "tfb-tofurkey"
+    project     = "tfb-infra"
     environment = "prod"
     layer       = "foundation"
     managed-by  = "opentofu"
