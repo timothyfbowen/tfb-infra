@@ -45,6 +45,12 @@ The original AWS version of this layer is kept on the `aws-foundation` branch.
 Prereqs:
 - `brew install mise` and `eval "$(mise activate zsh)"` in `~/.zshrc`, then
   `mise install` here for the pinned OpenTofu, tflint and trivy.
+- Create `mise.local.toml` (gitignored) so gcloud uses a dedicated
+  configuration inside this repo:
+  ```toml
+  [env]
+  CLOUDSDK_ACTIVE_CONFIG_NAME = "tfb"
+  ```
 - `brew install --cask gcloud-cli`, then (inside this repo so the `tfb`
   configuration is active) `gcloud config configurations create tfb`,
   `gcloud init` and `gcloud auth application-default login` with your
@@ -63,14 +69,13 @@ the same thing CI runs.
    tofu init
    tofu apply -var project_id=<id> -var billing_account=<billing-id>
    ```
-2. **Move bootstrap state into the bucket it just created.** Add to
-   `bootstrap/versions.tf`:
-   ```hcl
-   backend "gcs" {
-     prefix = "bootstrap"
-   }
-   ```
-   then `tofu init -migrate-state -backend-config="bucket=<state_bucket>"`.
+2. **Move bootstrap state into the bucket it just created.** The `backend "gcs"`
+   block in `bootstrap/versions.tf` is already present, so for a brand-new
+   project comment it out for step 1, then restore it and run
+   `tofu init -migrate-state -backend-config="bucket=<state_bucket>"`.
+   Confirm `tofu plan` shows no changes, then delete the local
+   `terraform.tfstate*` files. Afterwards, initialize with the same
+   `-backend-config` flag on any machine.
 3. **Foundation:**
    ```sh
    cd live/prod

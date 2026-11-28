@@ -4,10 +4,8 @@ opentofu = "1.13.2"
 tflint = "0.64.0"
 trivy = "0.76.1"
 
-# Inside this repo, gcloud uses the "tfb" configuration (Workspace account).
-# Requires `eval "$(mise activate zsh)"` in ~/.zshrc.
-[env]
-CLOUDSDK_ACTIVE_CONFIG_NAME = "tfb"
+# Per-machine settings (e.g. which gcloud configuration to use) go in
+# mise.local.toml, which is gitignored so they don't leak into CI. See README.
 
 [tasks.fmt]
 run = "tofu fmt -recursive"

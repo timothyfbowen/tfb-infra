@@ -1,8 +1,14 @@
-# Bootstrap is applied once, locally, with your Workspace admin credentials
-# (gcloud auth application-default login). It starts with local state; after
-# the first apply, migrate it into the bucket it created (see README).
+# Bootstrap is applied locally (never by CI) with your Workspace admin
+# credentials (gcloud auth application-default login). Its first apply used
+# local state; it was then migrated into the bucket it created (see README).
 terraform {
   required_version = ">= 1.10"
+
+  # Partial config, like live/prod:
+  #   tofu init -backend-config="bucket=<project_id>-tfstate"
+  backend "gcs" {
+    prefix = "bootstrap"
+  }
 
   required_providers {
     google = {

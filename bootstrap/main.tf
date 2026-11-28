@@ -107,6 +107,8 @@ locals {
 resource "google_service_account" "plan" {
   account_id   = "tofu-plan"
   display_name = "OpenTofu plan (GitHub Actions)"
+
+  depends_on = [google_project_service.this]
 }
 
 resource "google_project_iam_member" "plan" {
@@ -136,6 +138,8 @@ resource "google_service_account_iam_member" "plan_wif" {
 resource "google_service_account" "apply" {
   account_id   = "tofu-apply"
   display_name = "OpenTofu apply (GitHub Actions)"
+
+  depends_on = [google_project_service.this]
 }
 
 resource "google_project_iam_member" "apply_owner" {
