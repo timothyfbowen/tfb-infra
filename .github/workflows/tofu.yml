@@ -43,6 +43,10 @@ jobs:
       # fmt, validate (both roots), tflint and trivy; no GCP access needed
       - name: Static checks
         run: mise run check
+        env:
+          # tflint --init downloads plugins from the GitHub API; unauthenticated
+          # requests share a small per-IP limit that hosted runners exhaust.
+          GITHUB_TOKEN: ${{ github.token }}
 
       - uses: ./.github/actions/tofu-init
         with:
