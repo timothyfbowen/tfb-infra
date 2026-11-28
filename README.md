@@ -30,6 +30,46 @@ weekly PRs for actions, mise tools, the tflint plugin and providers.
 
 The original AWS version of this layer is kept on the `aws-foundation` branch.
 
+## Credentials and access
+
+Principle: no long-lived credentials in GitHub, in git, or in GCP. Access is
+granted to identities through IAM, and every token used is short-lived.
+
+**CI (GitHub Actions)** uses workload identity federation. Each run gets a
+GitHub-signed OIDC token, exchanges it with Google STS, and impersonates a
+service account for about an hour. Nothing is stored.
+
+| Service account | Who can impersonate it | Grants |
+|---|---|---|
+| `tofu-plan` | Any workflow run in this repo (incl. PRs) | Viewer, Security Reviewer, read/write on state objects (lockfiles) |
+| `tofu-apply` | Only runs on `main` or in the `production` environment | Owner (to be narrowed) |
+
+The pool provider rejects tokens from any repo not listed in
+`bootstrap/variables.tf` (`github_repos`).
+
+**Humans** use Workspace accounts through gcloud. The one long-lived
+credential is on your laptop: `gcloud auth application-default login` stores
+a refresh token in `~/.config/gcloud/application_default_credentials.json`
+(mode 600). Revoke it with `gcloud auth application-default revoke`.
+
+**What is stored where**
+
+| Location | Contents | Secret? |
+|---|---|---|
+| GitHub repo variables | `GCP_PROJECT_ID`, `GCP_WORKLOAD_IDENTITY_PROVIDER` | No (identifiers) |
+| `*/terraform.tfvars` (committed) | Project ID, billing account ID | No (identifiers) |
+| State bucket `<project_id>-tfstate` | OpenTofu state, which can contain sensitive values | Treat as sensitive; access via IAM only |
+| Laptop `~/.config/gcloud/` | Your gcloud and ADC refresh tokens | Yes |
+| Secret Manager (app layer, later) | Application secrets such as DB admin passwords | Yes |
+
+**Never:** service account keys (the org's secure-by-default policy blocks
+creating them), secrets in tfvars, git, workflow files or CI logs.
+
+**Revoking CI access:** remove the repo from `github_repos` and apply
+`bootstrap/` locally, or disable the service accounts in an emergency.
+Because `bootstrap/` is only ever applied locally, a broken CI identity
+can always be repaired from a laptop with admin credentials.
+
 ## Cost notes
 
 - Network, private services access, IAM and workload identity are free. Cloud
