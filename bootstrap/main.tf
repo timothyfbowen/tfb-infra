@@ -81,10 +81,14 @@ resource "google_iam_workload_identity_pool_provider" "github" {
   workload_identity_pool_provider_id = "github"
   display_name                       = "GitHub OIDC"
 
+  # Bindings match on these attributes rather than google.subject: GitHub's
+  # `sub` format differs between repos (new repos default to immutable
+  # subjects like repo:owner@123/name@456:ref:...).
   attribute_mapping = {
     "google.subject"       = "assertion.sub"
     "attribute.repository" = "assertion.repository"
     "attribute.ref"        = "assertion.ref"
+    "attribute.repo_ref"   = "assertion.repository + ':' + assertion.ref"
   }
 
   # Only tokens from this owner's listed repos are accepted at all.
@@ -133,7 +137,8 @@ resource "google_service_account_iam_member" "plan_wif" {
   member             = "principalSet://iam.googleapis.com/${local.pool}/attribute.repository/${var.github_owner}/${each.value}"
 }
 
-# Apply: impersonable only from main or the "production" GitHub environment.
+# Apply: impersonable only by runs on main. That includes "production"
+# environment jobs, whose deployments are restricted to main in GitHub.
 # Owner for now; tighten once the resource set settles.
 resource "google_service_account" "apply" {
   account_id   = "tofu-apply"
@@ -148,21 +153,12 @@ resource "google_project_iam_member" "apply_owner" {
   member  = google_service_account.apply.member
 }
 
-locals {
-  apply_subjects = flatten([
-    for r in var.github_repos : [
-      "repo:${var.github_owner}/${r}:ref:refs/heads/main",
-      "repo:${var.github_owner}/${r}:environment:production",
-    ]
-  ])
-}
-
 resource "google_service_account_iam_member" "apply_wif" {
-  for_each = toset(local.apply_subjects)
+  for_each = toset(var.github_repos)
 
   service_account_id = google_service_account.apply.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principal://iam.googleapis.com/${local.pool}/subject/${each.value}"
+  member             = "principalSet://iam.googleapis.com/${local.pool}/attribute.repo_ref/${var.github_owner}/${each.value}:refs/heads/main"
 }
 
 # ---------------------------------------------------------------------------
