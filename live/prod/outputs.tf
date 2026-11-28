@@ -1,0 +1,36 @@
+# App repos read these via terraform_remote_state.
+output "network_id" {
+  value = module.network.network_id
+}
+
+output "subnet_name" {
+  value = module.network.subnet_name
+}
+
+output "private_services_connection" {
+  value = module.network.private_services_connection
+}
+
+output "dns_zone_name" {
+  value = module.dns.zone_name
+}
+
+output "name_servers" {
+  value = module.dns.name_servers
+}
+
+output "media_originals_bucket" {
+  value = module.media.originals_bucket
+}
+
+output "media_renditions_bucket" {
+  value = module.media.renditions_bucket
+}
+
+output "media_resizer_service_account" {
+  value = module.media.resizer_service_account
+}
+
+output "container_registry" {
+  value = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.containers.repository_id}"
+}

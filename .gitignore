@@ -16,6 +16,14 @@ crash.*.log
 *.tfvars
 *.tfvars.json
 
+# Exception: these hold only non-secret identifiers (project ID). Keep
+# secrets out of them; use Secret Manager instead.
+!bootstrap/terraform.tfvars
+!live/prod/terraform.tfvars
+
+# Per-machine mise settings
+mise.local.toml
+
 # Ignore override files as they are usually used to override resources locally and so
 # are not checked in
 override.tf
