@@ -16,8 +16,8 @@ crash.*.log
 *.tfvars
 *.tfvars.json
 
-# Exception: these hold only non-secret identifiers (project and billing
-# account IDs). Keep secrets out of them; use Secret Manager instead.
+# Exception: these hold only non-secret identifiers (project ID). Keep
+# secrets out of them; use Secret Manager instead.
 !bootstrap/terraform.tfvars
 !live/prod/terraform.tfvars
 

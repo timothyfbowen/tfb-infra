@@ -57,7 +57,8 @@ a refresh token in `~/.config/gcloud/application_default_credentials.json`
 | Location | Contents | Secret? |
 |---|---|---|
 | GitHub repo variables | `GCP_PROJECT_ID`, `GCP_WORKLOAD_IDENTITY_PROVIDER` | No (identifiers) |
-| `*/terraform.tfvars` (committed) | Project ID, billing account ID | No (identifiers) |
+| `*/terraform.tfvars` (committed) | Project ID | No (identifier) |
+| `mise.local.toml` (gitignored) | Billing account ID (bootstrap only) | No, but kept out of this public repo |
 | State bucket `<project_id>-tfstate` | OpenTofu state, which can contain sensitive values | Treat as sensitive; access via IAM only |
 | Laptop `~/.config/gcloud/` | Your gcloud and ADC refresh tokens | Yes |
 | Secret Manager (app layer, later) | Application secrets such as DB admin passwords | Yes |
@@ -90,6 +91,7 @@ Prereqs:
   ```toml
   [env]
   CLOUDSDK_ACTIVE_CONFIG_NAME = "tfb"
+  TF_VAR_billing_account = "<billing-id>" # bootstrap only; kept out of git
   ```
 - `brew install --cask gcloud-cli`, then (inside this repo so the `tfb`
   configuration is active) `gcloud config configurations create tfb`,
