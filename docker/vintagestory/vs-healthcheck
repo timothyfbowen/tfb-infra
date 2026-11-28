@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Healthy once *this boot's* main log reports the server accepts players.
+# The port opens earlier, while mods are still loading, so it isn't a
+# reliable readiness signal. The log lives on the persistent disk, so ignore
+# it unless it was written after the entrypoint's start marker.
+log=/data/Logs/server-main.log
+[[ "$log" -nt /run/vs/started ]] && grep -q "Dedicated Server now running" "$log"

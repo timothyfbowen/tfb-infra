@@ -161,6 +161,24 @@ resource "google_service_account_iam_member" "apply_wif" {
   member             = "principalSet://iam.googleapis.com/${local.pool}/attribute.repo_ref/${var.github_owner}/${each.value}:refs/heads/main"
 }
 
+# Image publisher: pushes container images from main. It has no project
+# roles; push access is granted on the Artifact Registry repository itself
+# (live/prod), so it can't touch anything else.
+resource "google_service_account" "image_publisher" {
+  account_id   = "image-publisher"
+  display_name = "Container image publisher (GitHub Actions)"
+
+  depends_on = [google_project_service.this]
+}
+
+resource "google_service_account_iam_member" "image_publisher_wif" {
+  for_each = toset(var.github_repos)
+
+  service_account_id = google_service_account.image_publisher.name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "principalSet://iam.googleapis.com/${local.pool}/attribute.repo_ref/${var.github_owner}/${each.value}:refs/heads/main"
+}
+
 # ---------------------------------------------------------------------------
 # Cost guardrail (emails go to billing account admins)
 # ---------------------------------------------------------------------------
