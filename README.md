@@ -42,10 +42,13 @@ service account for about an hour. Nothing is stored.
 | Service account | Who can impersonate it | Grants |
 |---|---|---|
 | `tofu-plan` | Any workflow run in this repo (incl. PRs) | Viewer, Security Reviewer, read/write on state objects (lockfiles) |
-| `tofu-apply` | Only runs on `main` or in the `production` environment | Owner (to be narrowed) |
+| `tofu-apply` | Only runs on `main` (incl. `production` environment jobs, which GitHub restricts to `main`) | Owner (to be narrowed) |
 
 The pool provider rejects tokens from any repo not listed in
-`bootstrap/variables.tf` (`github_repos`).
+`bootstrap/variables.tf` (`github_repos`). Bindings match on mapped token
+attributes (`repository`, and `repo_ref` = repository + ref), not on the
+`sub` claim, because GitHub's subject format varies by repo (new repos
+default to immutable subjects that embed numeric owner and repo IDs).
 
 **Humans** use Workspace accounts through gcloud. The one long-lived
 credential is on your laptop: `gcloud auth application-default login` stores
