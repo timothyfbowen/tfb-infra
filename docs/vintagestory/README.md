@@ -25,7 +25,7 @@ and `containers` registry by name.
 - **World disk:** `vintagestory-world`, separate from the VM, formatted on
   first boot only, `prevent_destroy`, daily snapshots kept 14 days.
 - **Network:** subnet `sb-prod-us-east4` in `vpc-prod`. Port 42420 TCP/UDP is
-  open to the internet (the game's whitelist decides who plays); SSH only
+  open to the internet (the server password decides who plays); SSH only
   from Google's IAP range. An ephemeral public IP, free while stopped.
 - **DNS:** `play.timothyfbowen.com` is its own subzone, delegated (with
   DNSSEC) from the main zone. The VM updates its A record on boot and may
@@ -50,7 +50,7 @@ non-root user. World, config, logs and mods live in `/data`.
 
 - **Graceful stop:** `docker stop -t 120 <container>` sends `/stop` to the
   console, which saves the world before exiting.
-- **Console commands:** `docker exec <container> vs-console "/whitelist add Name"`;
+- **Console commands:** `docker exec <container> vs-console "/op Name"`;
   output appears in `docker logs`.
 - **Readiness:** the container is `healthy` once this boot's
   `server-main.log` reports the server accepts players. The game port opens
@@ -117,6 +117,20 @@ with exact versions and install steps, in [client-mods.md](client-mods.md).
 
 Mod settings live in `/data/ModConfig/` on the world disk (per world), not
 in the image.
+
+## Server settings
+
+Unlike world settings, these are applied on **every** start, so the repo
+and Secret Manager always win over edits made on the disk:
+
+- `docker/vintagestory/server.json`, merged into `serverconfig.json`:
+  `WhitelistMode: 1`, which is the game's `Off` (anyone with the password
+  can join). The game's `Default` (0) means whitelisted players only on a
+  dedicated server.
+- The server password, from Secret Manager (see
+  [operations.md](operations.md#server-password)). Required: without one the
+  image refuses to start. It's applied with output suppressed, because
+  `--setconfig` prints every value it sets.
 
 ## World settings
 

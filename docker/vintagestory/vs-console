@@ -1,6 +1,6 @@
 #!/bin/sh
 # Send one command to the running server's console, e.g.
-#   docker exec vintagestory vs-console "/whitelist add SomePlayer"
+#   docker exec vintagestory vs-console "/op SomePlayer"
 # Output appears in the server log (docker logs vintagestory).
 if [ $# -eq 0 ]; then
   echo "usage: vs-console \"/command args\"" >&2

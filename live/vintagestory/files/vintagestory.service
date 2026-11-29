@@ -13,11 +13,15 @@ ExecStartPre=/usr/bin/docker-credential-gcr configure-docker --registries=${REGI
 # The host firewall drops inbound traffic by default; open the game port.
 ExecStartPre=/bin/bash -c 'for p in tcp udp; do iptables -w -C INPUT -p $$p --dport ${GAME_PORT} -j ACCEPT 2>/dev/null || iptables -w -A INPUT -p $$p --dport ${GAME_PORT} -j ACCEPT; done'
 ExecStartPre=-/usr/bin/docker rm -f vintagestory
+# The server password, from Secret Manager. Fails the start if it can't be
+# fetched: the server must never run without one.
+ExecStartPre=/bin/bash /etc/vintagestory/fetch-password.sh
 ExecStartPre=/usr/bin/docker pull ${IMAGE}
 # Host networking so idle-stop.sh can see player connections.
 ExecStart=/usr/bin/docker run --rm --name vintagestory --network host \
   --stop-timeout 120 \
   --mount type=bind,src=/mnt/disks/world/data,dst=/data \
+  --mount type=bind,src=/run/vintagestory/secrets,dst=/run/secrets,readonly \
   ${IMAGE}
 # Sends /stop to the console: the world is saved before the container exits.
 # Every shutdown path (gcloud stop, idle stop, time limit) ends up here.

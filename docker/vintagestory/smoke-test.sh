@@ -4,6 +4,8 @@
 #   - every mod in the image loaded;
 #   - world.json's settings made it into serverconfig.json, and the running
 #     world uses them (over the play style preset);
+#   - server.json and the server password are applied, the password never
+#     shows up in the logs, and without a password the server won't start;
 #   - a docker stop saves the world and shuts down cleanly.
 #
 #   docker/vintagestory/smoke-test.sh <image> [timeout-seconds]
@@ -12,6 +14,7 @@
 set -euo pipefail
 
 world_json="$(dirname "$0")/world.json"
+server_json="$(dirname "$0")/server.json"
 
 image=${1:?usage: smoke-test.sh <image> [timeout-seconds]}
 timeout=${2:-900}
@@ -52,12 +55,29 @@ normalize() {
 
 # What to check, read up front so a broken or restructured world.json fails
 # here (jq -e, set -e) instead of silently checking nothing later.
-config_pairs=$(jq -er 'paths(scalars) as $p | [($p | join(".")), (getpath($p) | tojson)] | @tsv' "$world_json")
+leaf_pairs='paths(scalars) as $p | [($p | join(".")), (getpath($p) | tojson)] | @tsv'
+config_pairs=$(jq -er "$leaf_pairs" "$world_json" "$server_json")
 world_pairs=$(jq -er '.WorldConfig.WorldConfiguration | to_entries[] | [.key, .value] | @tsv' "$world_json")
 [[ -n "$config_pairs" && -n "$world_pairs" ]] || fail "nothing to check in $world_json"
 
+tmp=$(mktemp -d)
+
+# Without a password the image must refuse to start (there's no whitelist).
+if docker run --rm --platform linux/amd64 "$image" >"$tmp/nopw.log" 2>&1; then
+  fail "started without a server password"
+fi
+grep -q "refusing to start an open server" "$tmp/nopw.log" || fail "no-password start failed for another reason: $(tail -3 "$tmp/nopw.log")"
+echo "No password: refused to start"
+
+# A test password with characters that need JSON escaping.
+password="smoke-$$-\"quote\\back"
+printf '%s' "$password" >"$tmp/server-password"
+chmod 0644 "$tmp/server-password"
+
 docker volume create "$volume" >/dev/null
-docker run -d --name "$name" --platform linux/amd64 -v "$volume:/data" "$image" >/dev/null
+docker run -d --name "$name" --platform linux/amd64 -v "$volume:/data" \
+  --mount "type=bind,src=$tmp/server-password,dst=/run/secrets/server-password,readonly" \
+  "$image" >/dev/null
 
 echo "Waiting up to ${timeout}s for the server to become healthy..."
 start=$SECONDS
@@ -74,7 +94,6 @@ echo "Healthy after $((SECONDS - start))s"
 # ("Mods, sorted by dependency: game, betterruins, ..."); a mod that fails to
 # load is logged as an [Error] and left out of it. The image has no unzip, so
 # read the modinfo files here.
-tmp=$(mktemp -d)
 docker cp -q "$name:/opt/vintagestory-mods" "$tmp/"
 log=$(docker exec "$name" cat /data/Logs/server-main.log)
 loaded=$(grep -m1 -o 'Mods, sorted by dependency: .*' <<<"$log") || fail "no list of loaded mods in the log"
@@ -120,6 +139,16 @@ while IFS=$'\t' read -r key want; do
   checked=$((checked + 1))
 done <<<"$world_pairs"
 ((checked > 0)) || fail "no world settings were checked"
+
+got=$(jq -r .Password <<<"$config")
+[[ "$got" == "$password" ]] || fail "serverconfig.json Password is not the test password"
+echo "Config: Password set"
+# Capture first: with pipefail, `docker logs | grep -q` can't be trusted to
+# report a match.
+container_log=$(docker logs "$name" 2>&1)
+if grep -qF "$password" <<<"$container_log"; then
+  fail "the server password appears in the container log"
+fi
 
 # Errors anywhere in this run's log, including from the queries above.
 log=$(docker exec "$name" cat /data/Logs/server-main.log)

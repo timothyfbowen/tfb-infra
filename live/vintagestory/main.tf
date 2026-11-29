@@ -41,7 +41,7 @@ resource "google_compute_subnetwork" "this" {
 }
 
 # A game server has to accept players from anywhere. Who may join is
-# controlled by the server's whitelist, not the network.
+# controlled by the server password, not the network.
 resource "google_compute_firewall" "game" {
   name        = "allow-${local.name}-game"
   network     = data.google_compute_network.prod.id
@@ -126,8 +126,9 @@ resource "google_dns_record_set" "play_ds" {
 }
 
 # ---------------------------------------------------------------------------
-# Identity: the VM can pull the image, tag it as played, write logs and
-# metrics, and update its own DNS record. Nothing else.
+# Identity: the VM can pull the image, tag it as played, read the server
+# password, write logs and metrics, and update its own DNS record. Nothing
+# else.
 # ---------------------------------------------------------------------------
 resource "google_service_account" "vm" {
   account_id   = "${local.name}-vm"
@@ -186,6 +187,26 @@ resource "google_dns_managed_zone_iam_member" "vm" {
   managed_zone = google_dns_managed_zone.play.name
   role         = google_project_iam_custom_role.dns_record_updater.id
   member       = google_service_account.vm.member
+}
+
+# ---------------------------------------------------------------------------
+# Server password: the only access control (no whitelist). OpenTofu creates
+# the secret but never its value, so the password stays out of git and out
+# of state. Add or change it by hand (docs/vintagestory/operations.md):
+#   printf %s '<password>' | gcloud secrets versions add <secret_id> --data-file=-
+# ---------------------------------------------------------------------------
+resource "google_secret_manager_secret" "server_password" {
+  secret_id = "${local.name}-server-password"
+
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_iam_member" "vm_password" {
+  secret_id = google_secret_manager_secret.server_password.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = google_service_account.vm.member
 }
 
 # ---------------------------------------------------------------------------
@@ -300,14 +321,15 @@ resource "google_compute_instance" "this" {
     google-logging-enabled = "true"
 
     user-data = templatefile("${path.module}/files/cloud-init.yaml.tftpl", {
-      image        = local.image
-      registry     = "${data.google_artifact_registry_repository.containers.location}-docker.pkg.dev"
-      game_port    = local.game_port
-      dns_zone     = google_dns_managed_zone.play.name
-      dns_name     = local.fqdn
-      idle_minutes = var.idle_minutes
+      image           = local.image
+      registry        = "${data.google_artifact_registry_repository.containers.location}-docker.pkg.dev"
+      game_port       = local.game_port
+      dns_zone        = google_dns_managed_zone.play.name
+      dns_name        = local.fqdn
+      idle_minutes    = var.idle_minutes
+      password_secret = google_secret_manager_secret.server_password.secret_id
       files = {
-        for f in ["vintagestory.service", "mount-world.sh", "update-dns.sh", "idle-stop.sh", "graceful-stop.sh", "mark-played.sh"] :
+        for f in ["vintagestory.service", "mount-world.sh", "update-dns.sh", "idle-stop.sh", "graceful-stop.sh", "mark-played.sh", "fetch-password.sh"] :
         f => file("${path.module}/files/${f}")
       }
     })
@@ -316,6 +338,7 @@ resource "google_compute_instance" "this" {
   depends_on = [
     google_artifact_registry_repository_iam_member.vm_pull,
     google_artifact_registry_repository_iam_member.vm_tag,
+    google_secret_manager_secret_iam_member.vm_password,
     google_dns_managed_zone_iam_member.vm,
   ]
 }
