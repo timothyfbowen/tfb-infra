@@ -7,6 +7,13 @@ trivy = "0.76.1"
 # Per-machine settings (e.g. which gcloud configuration to use) go in
 # mise.local.toml, which is gitignored so they don't leak into CI. See README.
 
+# Shared identifiers (not secrets) for the commands in
+# docs/vintagestory/operations.md. They match live/vintagestory's
+# instance_name and zone outputs.
+[env]
+VM = "vintagestory"
+ZONE = "us-east4-a"
+
 [tasks.fmt]
 run = "tofu fmt -recursive"
 
