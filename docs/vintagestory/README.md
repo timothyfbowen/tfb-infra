@@ -102,6 +102,7 @@ with exact versions and install steps, in [client-mods.md](client-mods.md).
 | [NDL ExpandedGrowth: Mushrooms](https://mods.vintagestory.at/ndlexpandedgrowthmushrooms) | 2.4.4 | Yes | Mushroom troughs and spores. Has an open crash report on 1.22.7 servers (see the Dockerfile) |
 | [Sickle [Mold Update]](https://mods.vintagestory.at/show/mod/79152) | 1.1.0 | Yes | Sickles for gathering wild crops, reeds, flowers and mushrooms |
 | [Shelf Obsessed](https://mods.vintagestory.at/shelfobsessed) | 2.2.2 | Yes | More items fit on shelves, display cases and racks |
+| [Visible Ores And Minerals](https://mods.vintagestory.at/visibleoresandminerals) | 1.4.3 | Yes | Ore blocks show 3D ore bits, so ores are easy to spot. Visual only |
 
 **Adding or changing a mod:**
 

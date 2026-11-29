@@ -107,6 +107,14 @@ ADD --chmod=0644 --checksum=sha256:c63a03bf916863aeface902ea862a0cb15290e1399a48
     "https://moddbcdn.vintagestory.at/shelfobsessed_v2.2.2_3f822ccbd5478949f51f5897fb5815dd.zip?dl=shelfobsessed_v2.2.2.zip" \
     /opt/vintagestory-mods/shelfobsessed_v2.2.2.zip
 
+# Visible Ores And Minerals 1.4.3: https://mods.vintagestory.at/visibleoresandminerals
+# Players need it too. Ore blocks show 3D ore bits. Visual only (shapes and
+# patches, no worldgen), so it can be added to an existing world. Chosen over
+# Juicy Ores, whose last release only covers 1.22 pre-releases.
+ADD --chmod=0644 --checksum=sha256:f6c05081211c0eacce21d90965625961bcb63c7cb434b427c720bb39f30b95f5 \
+    "https://moddbcdn.vintagestory.at/visible-ores-and-min_b56b8485b7f4c5c990f81c728bf7f9a7.zip?dl=visible-ores-and-minerals-v1_4_3.zip" \
+    /opt/vintagestory-mods/visible-ores-and-minerals-v1_4_3.zip
+
 # --- runtime ------------------------------------------------------------------
 FROM ${DOTNET_RUNTIME}
 
