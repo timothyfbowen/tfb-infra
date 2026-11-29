@@ -41,6 +41,21 @@ fail() {
   exit 1
 }
 
+# The game prints booleans as True/False; everything else must match exactly.
+normalize() {
+  case "$1" in
+    True | true) echo true ;;
+    False | false) echo false ;;
+    *) printf '%s\n' "$1" ;;
+  esac
+}
+
+# What to check, read up front so a broken or restructured world.json fails
+# here (jq -e, set -e) instead of silently checking nothing later.
+config_pairs=$(jq -er 'paths(scalars) as $p | [($p | join(".")), (getpath($p) | tojson)] | @tsv' "$world_json")
+world_pairs=$(jq -er '.WorldConfig.WorldConfiguration | to_entries[] | [.key, .value] | @tsv' "$world_json")
+[[ -n "$config_pairs" && -n "$world_pairs" ]] || fail "nothing to check in $world_json"
+
 docker volume create "$volume" >/dev/null
 docker run -d --name "$name" --platform linux/amd64 -v "$volume:/data" "$image" >/dev/null
 
@@ -74,9 +89,6 @@ for zip in "$tmp"/vintagestory-mods/*.zip; do
   grep -qiE "[:,] $modid(,|$)" <<<"$loaded" || fail "mod $modid did not load"
   echo "Mod loaded: $modid"
 done
-if grep -F '[Error]' <<<"$log"; then
-  fail "errors in server-main.log"
-fi
 
 # Every leaf value in world.json must be in serverconfig.json at the same
 # path, as the game stored it.
@@ -85,23 +97,35 @@ while IFS=$'\t' read -r key want; do
   got=$(jq -c --arg k "$key" 'getpath($k | split("."))' <<<"$config")
   [[ "$got" == "$want" ]] || fail "serverconfig.json $key is $got, world.json says $want"
   echo "Config: $key = $got"
-done < <(jq -r 'paths(scalars) as $p | [($p | join(".")), (getpath($p) | tojson)] | @tsv' "$world_json")
+done <<<"$config_pairs"
 
 # And the world must actually use them: a play style preset sets some of
 # the same keys, and ours have to win. Ask the running world.
+# Only output since each query counts, and the key must match exactly (the
+# answer reads "] <key> currently has value: <value>").
+checked=0
 while IFS=$'\t' read -r key want; do
+  since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   docker exec "$name" vs-console "/worldconfig $key"
   got=""
   for _ in 1 2 3 4 5; do
     sleep 1
-    got=$(docker logs "$name" 2>&1 | grep -o "$key currently has value: .*" | tail -1 | sed 's/.*: //' | tr -d '\r' || true)
+    got=$(docker logs --since "$since" "$name" 2>&1 | grep -F "] $key currently has value: " |
+      tail -1 | sed 's/.*currently has value: //' | tr -d '\r' || true)
     [[ -n "$got" ]] && break
   done
-  # The game prints booleans as True/False. (tr, not ${x,,}: macOS has bash 3.2.)
-  lower() { tr '[:upper:]' '[:lower:]' <<<"$1"; }
-  [[ "$(lower "$got")" == "$(lower "$want")" ]] || fail "world uses $key = ${got:-<no answer>}, world.json says $want"
+  [[ "$(normalize "$got")" == "$(normalize "$want")" ]] ||
+    fail "world uses $key = ${got:-<no answer>}, world.json says $want"
   echo "World: $key = $got"
-done < <(jq -r '.WorldConfig.WorldConfiguration // {} | to_entries[] | [.key, .value] | @tsv' "$world_json")
+  checked=$((checked + 1))
+done <<<"$world_pairs"
+((checked > 0)) || fail "no world settings were checked"
+
+# Errors anywhere in this run's log, including from the queries above.
+log=$(docker exec "$name" cat /data/Logs/server-main.log)
+if grep -F '[Error]' <<<"$log"; then
+  fail "errors in server-main.log"
+fi
 
 echo "Stopping (graceful /stop)..."
 docker stop -t 120 "$name" >/dev/null

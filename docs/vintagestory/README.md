@@ -142,8 +142,11 @@ following Terra Prety's recommendations:
 | Days per month | 12 (9.6 real hours; default 9) | `daysPerMonth: "12"` |
 | Grace timer | 3 days before monsters spawn (default none) | `graceTimer: "3"` |
 
-Key names and values come from the game's own world config definitions
-(1.22.7), not guesses. These override the play style's preset (checked in a
-running world, and by the smoke test); everything else is the Standard
+Key names, values and defaults come from the game's own 1.22.7 definitions
+in `Mods/VSSurvivalMod.dll`: the world config list, and the `surviveandbuild`
+play style preset, which sets `polarEquatorDistance` 100000,
+`propickNodeSearchRadius` 6, `daysPerMonth` 9, `temporalGearRespawnUses` 20
+and `temporalStormSleeping` 0 among others. Our values override the preset
+(checked in a running world, and by the smoke test); everything else is the
 preset or the game's default. The seed is
 random; record it here once the world exists.
