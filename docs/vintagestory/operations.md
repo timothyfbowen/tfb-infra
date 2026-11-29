@@ -12,12 +12,16 @@ Run these from inside this repo so the `tfb` gcloud configuration is active
 account. SSH goes only through IAP, so the VM has no open SSH port; every
 `ssh` command below uses `--tunnel-through-iap`.
 
-```sh
-VM=vintagestory
-ZONE=us-east4-a
-```
+The commands use `$VM` and `$ZONE`. mise sets them whenever you're inside
+the repo (`[env]` in `mise.toml`); check with `echo "$VM $ZONE"`. Outside
+mise, read them from the stack's outputs instead:
 
-These match the `instance_name` and `zone` outputs of `live/vintagestory/`.
+```sh
+cd live/vintagestory
+tofu init -backend-config="bucket=tfb-prod-96a8-tfstate"   # once per machine
+VM=$(tofu output -raw instance_name)
+ZONE=$(tofu output -raw zone)
+```
 
 ## Bring it up
 
