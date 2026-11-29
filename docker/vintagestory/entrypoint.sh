@@ -12,11 +12,30 @@ mkfifo "$console"
 # Start marker for vs-healthcheck: only logs newer than this count as "ready".
 touch /run/vs/started
 
+# A new world is created from world.json (world height, worldgen settings).
+# --setconfig merges those values into serverconfig.json and exits; the
+# world itself is generated on the start below. Existing worlds are never
+# touched: these settings mostly can't change after creation anyway.
+# Two quirks, both found by testing 1.22.7: the JSON must be on one line
+# (multi-line input crashes with a NullReferenceException), and a successful
+# --setconfig exits with status 200.
+if [[ ! -e /data/Saves/default.vcdbs ]]; then
+  echo "No world yet: applying /opt/vintagestory-config/world.json"
+  rc=0
+  dotnet /opt/vintagestory/VintagestoryServer.dll --dataPath /data \
+    --setconfig="$(tr -d '\n' </opt/vintagestory-config/world.json)" || rc=$?
+  if [[ $rc -ne 0 && $rc -ne 200 ]]; then
+    echo "applying world.json failed (exit $rc)" >&2
+    exit "$rc"
+  fi
+fi
+
 # Hold the pipe open read-write so the server never sees EOF on stdin when a
 # vs-console writer disconnects.
 exec 3<>"$console"
 
-dotnet /opt/vintagestory/VintagestoryServer.dll --dataPath /data "$@" <&3 &
+dotnet /opt/vintagestory/VintagestoryServer.dll --dataPath /data \
+  --addModPath /opt/vintagestory-mods "$@" <&3 &
 pid=$!
 
 trap 'echo "/stop" >&3' TERM INT

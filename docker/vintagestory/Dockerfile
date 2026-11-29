@@ -21,6 +21,36 @@ RUN mkdir /opt/vintagestory \
  && tar -xzf /tmp/vs_server.tar.gz -C /opt/vintagestory \
  && rm /opt/vintagestory/server.sh
 
+# --- mods ---------------------------------------------------------------------
+# Every mod the server runs, pinned by version and checksum. Generate a line
+# with ./moddb-release.sh <alias> [version]. Worldgen mods only affect chunks
+# generated after they're added, and removing a mod can damage a world:
+# snapshot the world disk before deploying any change here.
+# --chmod: files ADDed from a URL are root-only (0600) by default, and the
+# server runs as a non-root user.
+# Players need a mod too when its modinfo says requiredOnClient (the default);
+# the game client offers to download those from the ModDB when joining.
+FROM ${DOTNET_RUNTIME} AS mods
+
+# Terra Prety 7.11.1: https://mods.vintagestory.at/terraprety
+# Server only. Tagged up to 1.22.6, declares game >= 1.22.0; the stable
+# release (7.11.2 is a pre-release). Built to be used with Watersheds.
+ADD --chmod=0644 --checksum=sha256:e0f1d76776a2d5f1a165696105d0640b6a1fe7d7828de008293429d39a55127f \
+    "https://moddbcdn.vintagestory.at/TerraPrety_7.11.1_715fd51be9abb554ee76420136f902f3.zip?dl=TerraPrety_7.11.1.zip" \
+    /opt/vintagestory-mods/TerraPrety_7.11.1.zip
+
+# Algernon's Watersheds 7.0.6: https://mods.vintagestory.at/algernonswatersheds
+# Players need it too.
+ADD --chmod=0644 --checksum=sha256:3e4d339f2d87df2dedadc89d5ce068c3b811a78aceff3c9313e6c532c4f0d865 \
+    "https://moddbcdn.vintagestory.at/watersheds_7.0.6_efaf941cb3a5c39901e98b5cb84f49c5.zip?dl=watersheds_7.0.6.zip" \
+    /opt/vintagestory-mods/watersheds_7.0.6.zip
+
+# BetterRuins 0.6.5: https://mods.vintagestory.at/betterruins
+# Players need it too. Config is a .yaml in ModConfig on the world disk.
+ADD --chmod=0644 --checksum=sha256:89e80b5f2f6a2bba416911cf0c0b44d85b34cf6c2d717f9a14e445b9b26e2759 \
+    "https://moddbcdn.vintagestory.at/BetterRuinsv0.6.5_65e4f5d676eb6d687ca5bf3364bb5b39.zip?dl=BetterRuinsv0.6.5.zip" \
+    /opt/vintagestory-mods/BetterRuinsv0.6.5.zip
+
 # --- runtime ------------------------------------------------------------------
 FROM ${DOTNET_RUNTIME}
 
@@ -30,6 +60,9 @@ LABEL org.opencontainers.image.title="vintagestory-server" \
       org.opencontainers.image.source="https://github.com/timothyfbowen/tfb-infra"
 
 COPY --from=fetch /opt/vintagestory /opt/vintagestory
+# Not the install's Mods/ folder, which is reserved for the base game.
+COPY --from=mods /opt/vintagestory-mods /opt/vintagestory-mods
+COPY world.json /opt/vintagestory-config/world.json
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY --chmod=0755 vs-console /usr/local/bin/vs-console
 COPY --chmod=0755 vs-healthcheck /usr/local/bin/vs-healthcheck

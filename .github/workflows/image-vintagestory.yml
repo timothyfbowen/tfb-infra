@@ -1,8 +1,13 @@
 name: image-vintagestory
 
-# Builds the Vintage Story server image. PRs build and scan only; main also
-# pushes to Artifact Registry as image-publisher, which can write to the
-# "containers" repository and nothing else.
+# Builds the Vintage Story server image. PRs build, scan and smoke-test only;
+# main also pushes to Artifact Registry as image-publisher, which can write to
+# the "containers" repository and nothing else.
+#
+# Tags: :<game version>-<commit> is one exact build and is what the VM pins
+# (live/vintagestory image_tag), so a merge here never changes the running
+# server by itself; deploying is a separate image_tag PR, after a snapshot.
+# :<game version> always points at the newest build of that version.
 
 on:
   pull_request:
@@ -42,7 +47,7 @@ jobs:
           version=$(sed -n 's/^ARG VS_VERSION=//p' "$CONTEXT/Dockerfile" | head -1)
           [ -n "$version" ] || { echo "VS_VERSION not found in Dockerfile" >&2; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "sha=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "build=$version-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -55,7 +60,7 @@ jobs:
           load: true
           tags: |
             ${{ env.IMAGE }}:${{ steps.meta.outputs.version }}
-            ${{ env.IMAGE }}:${{ steps.meta.outputs.sha }}
+            ${{ env.IMAGE }}:${{ steps.meta.outputs.build }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -65,7 +70,13 @@ jobs:
         run: >
           trivy image --exit-code 1 --ignore-unfixed --severity HIGH,CRITICAL
           --ignorefile "$CONTEXT/.trivyignore"
-          "$IMAGE:${{ steps.meta.outputs.sha }}"
+          "$IMAGE:${{ steps.meta.outputs.build }}"
+
+      # Boots a brand-new world: checks that the server gets healthy, every mod
+      # loads, world.json is applied, and a stop saves cleanly. Worldgen mods
+      # make the first world take a few minutes.
+      - name: Smoke test
+        run: docker/vintagestory/smoke-test.sh "$IMAGE:${{ steps.meta.outputs.build }}" 1200
 
       - name: Authenticate to Google Cloud
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -88,9 +99,9 @@ jobs:
         if: steps.auth.outcome == 'success'
         run: |
           docker push "$IMAGE:${{ steps.meta.outputs.version }}"
-          docker push "$IMAGE:${{ steps.meta.outputs.sha }}"
+          docker push "$IMAGE:${{ steps.meta.outputs.build }}"
           {
             echo "Pushed:"
             echo "- \`$IMAGE:${{ steps.meta.outputs.version }}\`"
-            echo "- \`$IMAGE:${{ steps.meta.outputs.sha }}\`"
+            echo "- \`$IMAGE:${{ steps.meta.outputs.build }}\`"
           } >> "$GITHUB_STEP_SUMMARY"

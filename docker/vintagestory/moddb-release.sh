@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Print the Dockerfile ADD line for a ModDB mod release, plus what to check
+# before adding it. Nothing is changed; paste the line into the Dockerfile's
+# mods stage yourself.
+#
+#   docker/vintagestory/moddb-release.sh betterruins          # latest release
+#   docker/vintagestory/moddb-release.sh terraprety 7.11.1    # a given version
+#
+# The argument is the mod's URL alias (mods.vintagestory.at/<alias>) or its
+# numeric ModDB id. Needs curl, jq and shasum.
+set -euo pipefail
+
+mod=${1:?usage: moddb-release.sh <alias-or-id> [version]}
+want=${2:-}
+
+game_version=$(sed -n 's/^ARG VS_VERSION=//p' "$(dirname "$0")/Dockerfile" | head -1)
+
+api=https://mods.vintagestory.at/api
+info=$(curl -sSf "$api/mod/$mod")
+if [[ $(jq -r '.statuscode' <<<"$info") != "200" ]]; then
+  # The API doesn't resolve every URL alias (e.g. algernonswatersheds);
+  # look it up in the full mod list instead.
+  id=$(curl -sSf "$api/mods" | jq -r --arg a "$mod" '.mods[] | select(.urlalias == $a) | .modid' | head -1)
+  [[ -n "$id" ]] || { echo "ModDB has no mod '$mod'" >&2; exit 1; }
+  info=$(curl -sSf "$api/mod/$id")
+fi
+
+if [[ -n "$want" ]]; then
+  release=$(jq -e --arg v "$want" '.mod.releases[] | select(.modversion == $v)' <<<"$info") \
+    || { echo "no release $want of $mod" >&2; exit 1; }
+else
+  release=$(jq '.mod.releases[0]' <<<"$info")
+fi
+
+name=$(jq -r '.mod.name' <<<"$info")
+version=$(jq -r '.modversion' <<<"$release")
+url=$(jq -r '.mainfile' <<<"$release")
+file=$(jq -r '.filename' <<<"$release")
+tags=$(jq -r '.tags | join(", ")' <<<"$release")
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+curl -sSfL -o "$tmp/mod.zip" "$url"
+sha=$(shasum -a 256 "$tmp/mod.zip" | cut -d' ' -f1)
+modinfo=$(unzip -p "$tmp/mod.zip" modinfo.json 2>/dev/null || echo '{}')
+
+echo "# $name $version: https://mods.vintagestory.at/$mod"
+echo "ADD --chmod=0644 --checksum=sha256:$sha \\"
+echo "    \"$url\" \\"
+echo "    /opt/vintagestory-mods/$file"
+echo
+echo "Tested game versions: $tags"
+[[ ",$(jq -r '.tags | join(",")' <<<"$release")," == *",$game_version,"* ]] \
+  || echo "WARNING: not tagged for our game version ($game_version)"
+# modinfo keys are case-insensitive in the game; check the common spellings.
+echo "modinfo: $(jq -c '{modid: (.modid // .ModID), side: (.side // .Side), requiredOnClient, dependencies: (.dependencies // .Dependencies)}' <<<"$modinfo" 2>/dev/null || echo 'unreadable (may be JSON5)')"
