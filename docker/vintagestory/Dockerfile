@@ -51,6 +51,13 @@ ADD --chmod=0644 --checksum=sha256:89e80b5f2f6a2bba416911cf0c0b44d85b34cf6c2d717
     "https://moddbcdn.vintagestory.at/BetterRuinsv0.6.5_65e4f5d676eb6d687ca5bf3364bb5b39.zip?dl=BetterRuinsv0.6.5.zip" \
     /opt/vintagestory-mods/BetterRuinsv0.6.5.zip
 
+# From Golden Combs 2.1.0: https://mods.vintagestory.at/fromgoldencombs
+# Players need it too. Beekeeping; no worldgen changes. Incompatible with
+# Wild Farming's pollination. Config: fromgoldencombsserver.json in ModConfig.
+ADD --chmod=0644 --checksum=sha256:f07ebc5244835332d95be3b84c463de85a96a83ba221d7752e96879bd9955f3b \
+    "https://moddbcdn.vintagestory.at/FromGoldenCombs-1.22_c354c354291c59cabd3d5052c5270d46.zip?dl=FromGoldenCombs-1.22-v2.1.0.zip" \
+    /opt/vintagestory-mods/FromGoldenCombs-1.22-v2.1.0.zip
+
 # --- runtime ------------------------------------------------------------------
 FROM ${DOTNET_RUNTIME}
 

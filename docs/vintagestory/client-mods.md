@@ -8,6 +8,7 @@ from joining.
 |---|---|---|
 | Algernon's Watersheds | 7.0.6 | [mods.vintagestory.at/algernonswatersheds](https://mods.vintagestory.at/algernonswatersheds) (`watersheds_7.0.6.zip`) |
 | BetterRuins | 0.6.5 | [mods.vintagestory.at/betterruins](https://mods.vintagestory.at/betterruins) (`BetterRuinsv0.6.5.zip`) |
+| From Golden Combs | 2.1.0 | [mods.vintagestory.at/fromgoldencombs](https://mods.vintagestory.at/fromgoldencombs) (`FromGoldenCombs-1.22-v2.1.0.zip`) |
 
 Players don't need the server's other mod, Terra Prety. It only shapes the
 world on the server.
