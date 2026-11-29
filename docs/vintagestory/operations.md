@@ -112,6 +112,22 @@ gcloud logging read 'resource.type="gce_instance" AND logName:"cos_containers" A
   --freshness=1d --order=asc --format='value(jsonPayload.message)'
 ```
 
+**Live, on the VM:** the game's output and the stop services in one stream
+(Ctrl-C to quit). Leave it running in one tab while you stop the VM from
+another to watch the stop happen:
+
+```sh
+gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap --command \
+  'sudo journalctl -f -n 20 -u vintagestory -u graceful-stop -u idle-stop'
+```
+
+During a stop it shows the whole sequence: `Graceful stop requested`, the
+game's `/stop`, `World saved!`, `Stopped the server!`, then
+`Stopped vintagestory.service` (about a second in all). The session ends
+when the VM powers off. For systemd's messages right up to power-off, use
+the serial console instead:
+`gcloud compute instances tail-serial-port-output "$VM" --zone "$ZONE"`.
+
 The logging agent stops early during a shutdown, so **the final save and
 stop never reach Cloud Logging**. To check how a stop went, read it on the
 VM after the next start, in either place:
