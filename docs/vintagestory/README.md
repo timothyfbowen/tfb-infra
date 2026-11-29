@@ -134,6 +134,13 @@ following Terra Prety's recommendations:
 | Upheaval | 0% (Watersheds' streams need it off) | `upheavelCommonness: "0"` |
 | Walk speed | Slightly faster | `playerMoveSpeed: "1.75"` |
 | Pole to equator | 50,000 blocks (Standard's preset is 100,000): other climates within reach | `polarEquatorDistance: "50000"` |
+| World edge | Blocked (can't fall off) | `worldEdge: "blocked"` |
+| World map | Colorful, not parchment | `colorAccurateWorldmap: "true"` |
+| Prospecting pick | Exact search, 8-block radius (Standard: 6) | `propickNodeSearchRadius: "8"` |
+| Fire spread | Off | `allowFireSpread: "false"` |
+| Falling blocks | Off: nothing falls, so block gravity has no effect | `allowFallingBlocks: "false"` |
+| Days per month | 12 (9.6 real hours; default 9) | `daysPerMonth: "12"` |
+| Grace timer | 3 days before monsters spawn (default none) | `graceTimer: "3"` |
 
 Key names and values come from the game's own world config definitions
 (1.22.7), not guesses. These override the play style's preset (checked in a

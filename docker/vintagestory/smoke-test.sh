@@ -22,7 +22,18 @@ cleanup() {
   docker rm -f "$name" >/dev/null 2>&1 || true
   docker volume rm "$volume" >/dev/null 2>&1 || true
 }
-trap cleanup EXIT
+# Only a run that reaches PASS succeeds. Checking $? isn't enough: bash 3.2
+# (macOS) reports 0 to an EXIT trap after some fatal errors, so a crash
+# would look like a pass.
+passed=0
+finish() {
+  local rc=$?
+  cleanup
+  [[ -n "${tmp:-}" ]] && rm -rf "$tmp"
+  ((passed)) || ((rc)) || rc=1
+  exit "$rc"
+}
+trap finish EXIT
 
 fail() {
   echo "FAIL: $*" >&2
@@ -49,7 +60,6 @@ echo "Healthy after $((SECONDS - start))s"
 # load is logged as an [Error] and left out of it. The image has no unzip, so
 # read the modinfo files here.
 tmp=$(mktemp -d)
-trap 'cleanup; rm -rf "$tmp"' EXIT
 docker cp -q "$name:/opt/vintagestory-mods" "$tmp/"
 log=$(docker exec "$name" cat /data/Logs/server-main.log)
 loaded=$(grep -m1 -o 'Mods, sorted by dependency: .*' <<<"$log") || fail "no list of loaded mods in the log"
@@ -87,7 +97,9 @@ while IFS=$'\t' read -r key want; do
     got=$(docker logs "$name" 2>&1 | grep -o "$key currently has value: .*" | tail -1 | sed 's/.*: //' | tr -d '\r' || true)
     [[ -n "$got" ]] && break
   done
-  [[ "$got" == "$want" ]] || fail "world uses $key = ${got:-<no answer>}, world.json says $want"
+  # The game prints booleans as True/False. (tr, not ${x,,}: macOS has bash 3.2.)
+  lower() { tr '[:upper:]' '[:lower:]' <<<"$1"; }
+  [[ "$(lower "$got")" == "$(lower "$want")" ]] || fail "world uses $key = ${got:-<no answer>}, world.json says $want"
   echo "World: $key = $got"
 done < <(jq -r '.WorldConfig.WorldConfiguration // {} | to_entries[] | [.key, .value] | @tsv' "$world_json")
 
@@ -99,4 +111,5 @@ shutdown=$(docker logs "$name" 2>&1 | sed -n '/Handling Console Command \/stop/,
 [[ -n "$shutdown" ]] || fail "/stop never reached the server"
 grep -q "World saved!" <<<"$shutdown" || fail "world not saved on stop"
 grep -q "Stopped the server!" <<<"$shutdown" || fail "no clean shutdown in the log"
+passed=1
 echo "PASS"

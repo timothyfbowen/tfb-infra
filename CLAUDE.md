@@ -101,6 +101,9 @@ everything as if a hiring manager will read it. Start with `README.md` and
 - Vintage Story `--setconfig` (used for `world.json`): the JSON must be on
   one line (multi-line input crashes with a NullReferenceException), and
   success exits with status 200, not 0.
+- macOS has bash 3.2: no `${var,,}`, and after some fatal errors an EXIT
+  trap sees `$?` as 0, so a crashed script can exit 0. Scripts that must
+  fail loudly (`smoke-test.sh`) only pass when they reach the end.
 - Dockerfile `ADD <url>` creates root-only (0600) files. Anything the
   non-root server reads needs `--chmod=0644`, or it silently fails to load
   (mods did). The smoke test catches this.
