@@ -133,7 +133,10 @@ following Terra Prety's recommendations:
 | Landform scale | 300% | `landformScale: "3"` |
 | Upheaval | 0% (Watersheds' streams need it off) | `upheavelCommonness: "0"` |
 | Walk speed | Slightly faster | `playerMoveSpeed: "1.75"` |
+| Pole to equator | 50,000 blocks (Standard's preset is 100,000): other climates within reach | `polarEquatorDistance: "50000"` |
 
 Key names and values come from the game's own world config definitions
-(1.22.7), not guesses. Everything else is the game's default. The seed is
+(1.22.7), not guesses. These override the play style's preset (checked in a
+running world, and by the smoke test); everything else is the Standard
+preset or the game's default. The seed is
 random; record it here once the world exists.

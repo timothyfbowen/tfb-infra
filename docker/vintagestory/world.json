@@ -7,7 +7,8 @@
     "WorldConfiguration": {
       "landformScale": "3",
       "upheavelCommonness": "0",
-      "playerMoveSpeed": "1.75"
+      "playerMoveSpeed": "1.75",
+      "polarEquatorDistance": "50000"
     }
   }
 }

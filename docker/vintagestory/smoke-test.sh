@@ -2,7 +2,8 @@
 # Boot the image on an empty data volume, as a brand-new world, and check:
 #   - the server becomes healthy (world generated, accepting players);
 #   - every mod in the image loaded;
-#   - world.json's settings made it into serverconfig.json;
+#   - world.json's settings made it into serverconfig.json, and the running
+#     world uses them (over the play style preset);
 #   - a docker stop saves the world and shuts down cleanly.
 #
 #   docker/vintagestory/smoke-test.sh <image> [timeout-seconds]
@@ -75,6 +76,20 @@ while IFS=$'\t' read -r key want; do
   [[ "$got" == "$want" ]] || fail "serverconfig.json $key is $got, world.json says $want"
   echo "Config: $key = $got"
 done < <(jq -r 'paths(scalars) as $p | [($p | join(".")), (getpath($p) | tojson)] | @tsv' "$world_json")
+
+# And the world must actually use them: a play style preset sets some of
+# the same keys, and ours have to win. Ask the running world.
+while IFS=$'\t' read -r key want; do
+  docker exec "$name" vs-console "/worldconfig $key"
+  got=""
+  for _ in 1 2 3 4 5; do
+    sleep 1
+    got=$(docker logs "$name" 2>&1 | grep -o "$key currently has value: .*" | tail -1 | sed 's/.*: //' | tr -d '\r' || true)
+    [[ -n "$got" ]] && break
+  done
+  [[ "$got" == "$want" ]] || fail "world uses $key = ${got:-<no answer>}, world.json says $want"
+  echo "World: $key = $got"
+done < <(jq -r '.WorldConfig.WorldConfiguration // {} | to_entries[] | [.key, .value] | @tsv' "$world_json")
 
 echo "Stopping (graceful /stop)..."
 docker stop -t 120 "$name" >/dev/null
