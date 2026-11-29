@@ -1,0 +1,108 @@
+# tfb-infra
+
+Foundation infrastructure for timothyfbowen.com on Google Cloud (OpenTofu),
+plus the Vintage Story game server. It's a public portfolio repo: write
+everything as if a hiring manager will read it. Start with `README.md` and
+`docs/`.
+
+## Workflow
+
+- Branch off `main` for every change; never commit to `main` directly.
+- **Ask before anything that changes real infrastructure or GitHub:** `tofu
+  apply`, `gcloud` commands that create, change or delete anything, `git
+  push`, opening PRs. Read-only commands (`tofu plan`, `gcloud ... list`,
+  `gh run view`) are fine.
+- `bootstrap/` is only ever applied locally by the owner. CI never applies it.
+- Before a PR: `mise run check` (fmt, validate, tflint, trivy) passes, and
+  `tofu plan` has been run for every stack the change touches. In the PR,
+  describe the plan summary and how the change was verified, including what
+  could *not* be tested.
+- Keep PRs to one concern (a stack, a CI change, docs). Split bigger work.
+- After a merge, check the CI run (`gh run list`) and report the result.
+
+## Layout and boundaries
+
+- `bootstrap/`: APIs, state bucket, CI identities (workload identity
+  federation), budget.
+- `live/prod/`: the foundation (network, DNS zone, buckets, Artifact
+  Registry), composed from `modules/`.
+- `live/<stack>/`: workloads on top of the foundation (e.g.
+  `live/vintagestory/`). Each is its own root module with its own state
+  prefix and looks up foundation resources by name with data sources. Add
+  each new stack to `mise.toml` (`validate`), `.gitignore` (tfvars
+  allowlist), `.github/workflows/tofu.yml` (one job calling
+  `tofu-stack.yml`) and the `protect-main` ruleset's required checks
+  (`<stack> / plan-pr`).
+- `docker/<image>/`: container images, built by their own workflow.
+- `docs/<topic>/`: anything longer than a README section. The root README
+  stays an overview.
+
+## Conventions
+
+- **Least privilege.** Every workload gets its own service account with only
+  the roles it needs, granted on the narrowest resource (a repository, a
+  zone), not the project. No service account keys, ever (the org blocks them
+  anyway).
+- **No secrets in git**, tfvars, workflow files or logs. Committed tfvars
+  hold identifiers only; secrets go in Secret Manager.
+- **Every security exception is explained.** A `#trivy:ignore:<ID>` has a
+  comment saying why above it; entries in `.trivyignore` also have an
+  `exp:` date. Confirm an ignore is actually needed before adding it.
+- **Pin everything:** tool versions in `mise.toml`, actions by commit SHA,
+  base images by digest, providers via committed `.terraform.lock.hcl`
+  (Linux and macOS hashes). Renovate bumps them.
+- **Comments explain why**, not what: the constraint, the trade-off, the
+  thing that would surprise a reader. Match the density of the surrounding
+  code.
+- **Protect state that can't be rebuilt** (the state bucket, the world disk)
+  with `prevent_destroy` and backups. Everything else should be disposable.
+- **Cost matters.** This is a personal project with a $25/month budget alert.
+  Say what a new resource costs, prefer things that are free when idle, and
+  call out anything that bills while stopped.
+
+## Verifying claims
+
+- Don't guess provider fields or GCP behavior: check the provider schema
+  (`tofu providers schema -json`) or Google's docs, and cite the source. When
+  something can't be verified (e.g. how a script behaves on a real VM), say
+  so explicitly in the summary and the PR.
+- Prices quoted from memory must be labeled as estimates.
+
+## Gotchas
+
+- CI auth binds on mapped OIDC attributes (`repository`, `repo_ref`), not
+  `sub`: new GitHub repos use immutable subject claims.
+- IAM and workload identity changes can take minutes to propagate; a fresh
+  permission error right after an apply may just need a rerun.
+- The `protect-main` ruleset requires status checks by exact job name
+  (currently `check`, `prod / plan-pr`, `vintagestory / plan-pr`). Renaming,
+  adding or moving a CI job into a reusable workflow changes the name; a
+  required name that never reports shows as "Expected" and blocks every PR.
+  Update the ruleset in the same change.
+- `tflint --init` in CI needs `GITHUB_TOKEN`, or it hits API rate limits.
+- Artifact Registry's cleanup policy (`live/prod`) deletes old images. Any
+  tag a workload deploys must match a `KEEP` rule, or it can vanish while
+  still in use (game-version tags have one).
+- Renovate must never bump the Vintage Story version: game updates can break
+  a world, so they're manual (Dockerfile, then `image_tag`). Renovate only
+  takes .NET 10 base image digests.
+- DNS for the domain is still at GoDaddy. Records in Cloud DNS don't resolve
+  publicly until the nameservers move, and the Workspace mail records must be
+  migrated first (README, first-time setup step 4).
+- Run `gcloud` from inside the repo so mise activates the `tfb` gcloud
+  configuration.
+
+## Keeping this file current
+
+This file is how lessons carry over between sessions, so update it as part
+of the work, not afterwards:
+
+- **Add a gotcha** whenever something cost a failed run, a wrong assumption
+  or a redesign, and would bite again: one line on the symptom and the fix.
+- **Update the other sections** when a convention, boundary or workflow rule
+  changes (a new stack type, a new identity, DNS finally moving to Cloud
+  DNS). Remove entries that are no longer true rather than leaving them.
+- **Keep it short.** Only what isn't obvious from the code, README or docs;
+  link to those instead of repeating them.
+- Changes to this file go in the same PR as the work that prompted them, and
+  are mentioned in the PR description so they get reviewed.

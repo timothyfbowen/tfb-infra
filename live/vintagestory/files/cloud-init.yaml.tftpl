@@ -1,0 +1,71 @@
+#cloud-config
+# Container-Optimized OS keeps /etc in memory, so cloud-init writes these
+# files and starts the services on every boot. Changes made by OpenTofu take
+# effect on the next start.
+
+write_files:
+  - path: /etc/vintagestory/env
+    permissions: "0644"
+    content: |
+      IMAGE=${image}
+      REGISTRY=${registry}
+      GAME_PORT=${game_port}
+      DNS_ZONE=${dns_zone}
+      DNS_NAME=${dns_name}
+      IDLE_MINUTES=${idle_minutes}
+%{ for name, content in files ~}
+  - path: ${endswith(name, ".service") ? "/etc/systemd/system" : "/etc/vintagestory"}/${name}
+    permissions: "0644"
+    content: |
+      ${indent(6, content)}
+%{ endfor ~}
+  - path: /etc/systemd/system/world-disk.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Mount the world disk at /mnt/disks/world
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/bin/bash /etc/vintagestory/mount-world.sh
+      ExecStop=/bin/umount /mnt/disks/world
+  - path: /etc/systemd/system/update-dns.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Point the server's DNS name at this boot's IP
+      Wants=network-online.target
+      After=network-online.target
+
+      [Service]
+      Type=oneshot
+      EnvironmentFile=/etc/vintagestory/env
+      ExecStart=/bin/bash /etc/vintagestory/update-dns.sh
+      # The script retries for up to 10 minutes.
+      TimeoutStartSec=11min
+  - path: /etc/systemd/system/idle-stop.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Power off when no players have been connected for a while
+      After=vintagestory.service
+
+      [Service]
+      EnvironmentFile=/etc/vintagestory/env
+      ExecStart=/bin/bash /etc/vintagestory/idle-stop.sh
+  - path: /etc/systemd/system/graceful-stop.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Power off cleanly when Compute Engine starts a graceful stop
+      Wants=network-online.target
+      After=network-online.target
+
+      [Service]
+      ExecStart=/bin/bash /etc/vintagestory/graceful-stop.sh
+
+runcmd:
+  - systemctl daemon-reload
+  # --no-block: start them side by side; the game shouldn't wait on DNS.
+  - systemctl start --no-block graceful-stop.service update-dns.service vintagestory.service idle-stop.service
