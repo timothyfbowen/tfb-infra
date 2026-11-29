@@ -1,0 +1,13 @@
+{
+  "MapSizeY": 448,
+  "WorldConfig": {
+    "WorldName": "tfb",
+    "PlayStyle": "surviveandbuild",
+    "MapSizeY": 448,
+    "WorldConfiguration": {
+      "landformScale": "3",
+      "upheavelCommonness": "0",
+      "playerMoveSpeed": "1.75"
+    }
+  }
+}

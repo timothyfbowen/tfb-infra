@@ -40,16 +40,17 @@ resource "google_artifact_registry_repository" "containers" {
     }
   }
 
-  # Game-version tags (vintagestory-server:1.22.7, ...) are what the VM runs
-  # and what a rollback needs, so they're never cleaned up. There are only a
-  # handful; sha-<commit> tags still expire.
+  # Builds a world has actually been played on are the rollback points, so
+  # they're never cleaned up. The game VM tags its running build
+  # played-<build> when the first player connects (live/vintagestory). Every
+  # other build expires after 30 days unless it's one of the 10 newest.
   cleanup_policies {
-    id     = "keep-game-versions"
+    id     = "keep-played"
     action = "KEEP"
     condition {
       tag_state             = "TAGGED"
       package_name_prefixes = ["vintagestory-server"]
-      tag_prefixes          = ["1."]
+      tag_prefixes          = ["played-"]
     }
   }
 

@@ -90,9 +90,9 @@ gcloud compute instances describe "$VM" --zone "$ZONE" --format='value(status)'
 gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap \
   --command 'sudo docker logs -f --tail 50 vintagestory'
 
-# The VM's own services (game, idle-stop, graceful-stop, update-dns, world-disk)
+# The VM's own services (game, idle-stop, graceful-stop, mark-played, update-dns, world-disk)
 gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap \
-  --command 'sudo systemctl status vintagestory idle-stop graceful-stop update-dns world-disk'
+  --command 'sudo systemctl status vintagestory idle-stop graceful-stop mark-played update-dns world-disk'
 ```
 
 ## Logs
@@ -169,9 +169,68 @@ reads its boot configuration on each start, so a change takes effect the next
 time the server starts. Changing the machine type stops a running VM (saving
 the world) to apply it.
 
-To update the game itself: bump the version in `docker/vintagestory/Dockerfile`
-(see [README.md](README.md)), merge so CI pushes the new image, then set
-`image_tag` to match in a second PR.
+## Deploying a new image (game update, mod change, base image patch)
+
+Merging an image change never touches the server: the VM pins an exact
+build (`image_tag = "<game version>-<commit>"`). Deploying is always two PRs:
+
+1. **Change the image** (`docker/vintagestory/`): bump the game version, or
+   add, update or remove a mod (see [README.md](README.md#mods)). CI builds
+   it, smoke-tests a fresh world with it, and on merge pushes
+   `vintagestory-server:<game version>-<commit>`. The run's summary shows
+   the tag.
+2. **Snapshot the world** (see Backups below), then **set `image_tag`** in
+   `live/vintagestory/variables.tf` to that tag and merge. The VM runs it
+   from its next start.
+
+To roll back, set `image_tag` to the previous build. If the world was
+started with the new image, restore the snapshot too: a world opened with a
+mod may not load cleanly without it.
+
+**Which builds stay available:** the first time a player connects, the VM
+tags its build `played-<build>`, and the registry keeps played builds
+forever. Other builds are kept while they're among the 10 newest or younger
+than 30 days. So every build a world has been played on can be rolled back
+to; a build that was deployed but never played can eventually expire. List
+them with:
+
+```sh
+gcloud artifacts docker tags list \
+  us-central1-docker.pkg.dev/tfb-prod-96a8/containers/vintagestory-server
+```
+
+## Starting a fresh world
+
+The image creates a new world from `docker/vintagestory/world.json` (world
+height, worldgen settings) whenever there's no save on the world disk.
+Existing worlds are never changed by it. To start over, e.g. after changing
+worldgen mods or `world.json`:
+
+1. Snapshot the world disk (Backups below), even if you don't plan to keep
+   the old world.
+2. Start the VM, stop the game, and remove the old world, its mod configs,
+   the world cache and `serverconfig.json`. Removing the config means the
+   new world gets exactly `world.json` plus the game's defaults, with
+   nothing left over from the old one. The whitelist and player roles are
+   kept: they're in `Playerdata/`.
+   ```sh
+   gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap --command \
+     'sudo systemctl stop vintagestory idle-stop mark-played &&
+      cd /mnt/disks/world/data &&
+      sudo rm -rf Saves ModConfig Cache serverconfig.json &&
+      sudo systemctl poweroff'
+   ```
+3. If this goes with an image change, deploy it now (above).
+4. Start the VM. The first boot generates the new world, which takes several
+   minutes with the worldgen mods; wait for `healthy` as usual.
+5. Record the new world's seed in `docs/vintagestory/README.md`. The game
+   prints it with the `/info seed` console command (tested on 1.22.7;
+   there's no `/seed`):
+   ```sh
+   gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap --command \
+     'sudo docker exec vintagestory vs-console "/info seed"; sleep 2;
+      sudo docker logs --tail 3 vintagestory'
+   ```
 
 ## Backups
 
