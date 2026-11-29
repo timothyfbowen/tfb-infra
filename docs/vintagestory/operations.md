@@ -95,7 +95,58 @@ gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap \
   --command 'sudo systemctl status vintagestory idle-stop graceful-stop update-dns world-disk'
 ```
 
-Logs also go to Cloud Logging (*Logs Explorer*, resource *VM Instance*).
+## Logs
+
+**Cloud Logging** works even while the VM is stopped. Game output arrives as
+`cos_containers` entries and systemd/Docker as `cos_system`, with the text in
+`jsonPayload.message` (or `jsonPayload.MESSAGE`), not `textPayload`:
+
+```sh
+# Everything from the last 2 hours, minus the health check every 10 seconds
+gcloud logging read 'resource.type="gce_instance" AND NOT jsonPayload.message:"vs-healthcheck"' \
+  --freshness=2h --order=asc --limit=5000 \
+  --format='value(timestamp,logName.basename(),jsonPayload.message,jsonPayload.MESSAGE,textPayload)'
+
+# Just the world saves (the game autosaves every 5 minutes)
+gcloud logging read 'resource.type="gce_instance" AND logName:"cos_containers" AND jsonPayload.message:"World saved"' \
+  --freshness=1d --order=asc --format='value(jsonPayload.message)'
+```
+
+**Live, on the VM:** the game's output and the stop services in one stream
+(Ctrl-C to quit). Leave it running in one tab while you stop the VM from
+another to watch the stop happen:
+
+```sh
+gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap --command \
+  'sudo journalctl -f -n 20 -u vintagestory -u graceful-stop -u idle-stop'
+```
+
+During a stop it shows the whole sequence: `Graceful stop requested`, the
+game's `/stop`, `World saved!`, `Stopped the server!`, then
+`Stopped vintagestory.service` (about a second in all). The session ends
+when the VM powers off. For systemd's messages right up to power-off, use
+the serial console instead:
+`gcloud compute instances tail-serial-port-output "$VM" --zone "$ZONE"`.
+
+The logging agent stops early during a shutdown, so **the final save and
+stop never reach Cloud Logging**. To check how a stop went, read it on the
+VM after the next start, in either place:
+
+```sh
+# The game's own log: each start moves the previous run's logs into
+# Logs/Archive/<start time>/
+gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap --command \
+  'd=/mnt/disks/world/data/Logs/Archive; sudo tail -15 "$d/$(sudo ls -t $d | head -1)/server-main.log"'
+
+# The previous boot's journal: what stopped it, e.g. "No players for 20
+# minutes: powering off" (idle-stop) or "Graceful stop requested" (a gcloud
+# stop). The journal keeps earlier boots too: journalctl --list-boots
+gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap --command \
+  'sudo journalctl -b -1 -u idle-stop -u graceful-stop --no-pager -o cat'
+```
+
+A good stop ends with `World saved!`, `Stopped the server!` and
+`Shut down command executed`.
 
 ## Console commands
 
