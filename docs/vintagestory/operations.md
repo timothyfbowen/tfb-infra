@@ -58,8 +58,8 @@ gcloud compute instances stop "$VM" --zone "$ZONE"
 That's all it takes: the world is saved on the way down. The VM has
 Compute Engine [graceful shutdown](https://docs.cloud.google.com/compute/docs/instances/graceful-shutdown-overview)
 enabled with a 10-minute limit. A stop puts the VM in `PENDING_STOP`, and a
-watcher service on the VM sees that in the `shutdown-status` metadata key and
-powers the VM off. Powering off stops the container first (which sends
+watcher service on the VM sees that in the `shutdown-details/stop-state`
+metadata key and powers the VM off. Powering off stops the container first (which sends
 `/stop`, so the world saves, in about 30 seconds). Billing ends when the
 save finishes, not after 10 minutes.
 

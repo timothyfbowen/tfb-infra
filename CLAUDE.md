@@ -67,6 +67,10 @@ everything as if a hiring manager will read it. Start with `README.md` and
   something can't be verified (e.g. how a script behaves on a real VM), say
   so explicitly in the summary and the PR.
 - Prices quoted from memory must be labeled as estimates.
+- Docs can be wrong too. For anything a VM reads at runtime (metadata keys,
+  file paths, tool locations), check it on a live VM before relying on it:
+  e.g. list the metadata tree with
+  `curl -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/`.
 
 ## Gotchas
 
@@ -74,6 +78,11 @@ everything as if a hiring manager will read it. Start with `README.md` and
   `sub`: new GitHub repos use immutable subject claims.
 - IAM and workload identity changes can take minutes to propagate; a fresh
   permission error right after an apply may just need a rerun.
+- The graceful-shutdown state is at metadata
+  `instance/shutdown-details/stop-state`, not
+  `instance/attributes/shutdown-status` as a Google docs example suggested.
+  The wrong key failed silently: stops still worked, but waited the full
+  10-minute window.
 - The `protect-main` ruleset requires status checks by exact job name
   (currently `check`, `prod / plan-pr`, `vintagestory / plan-pr`). Renaming,
   adding or moving a CI job into a reusable workflow changes the name; a
