@@ -67,6 +67,14 @@ ADD --chmod=0644 --checksum=sha256:6d840eef57369ceca6663017e438d3a340ab9a5b02695
     "https://moddbcdn.vintagestory.at/playercorpseforkedaz_3aba8ac6be091314f2122b085055a80e.zip?dl=playercorpseforkedazu_1.16.0.zip" \
     /opt/vintagestory-mods/playercorpseforkedazu_1.16.0.zip
 
+# Alchemy 2.1.25: https://mods.vintagestory.at/alchemy
+# Players need it too. The page's recommended release for 1.22.x; 2.2.0
+# (release candidates so far) will also need the Effectlib mod. Config:
+# alchemy.json in ModConfig.
+ADD --chmod=0644 --checksum=sha256:9101a3b263171e809fcc5aaedaabb72a87200bc382df5096235748b10d9dd8c8 \
+    "https://moddbcdn.vintagestory.at/alchemy_2.1.25_1e0988acd2f56d4624cd46f34d85778c.zip?dl=alchemy_2.1.25.zip" \
+    /opt/vintagestory-mods/alchemy_2.1.25.zip
+
 # --- runtime ------------------------------------------------------------------
 FROM ${DOTNET_RUNTIME}
 

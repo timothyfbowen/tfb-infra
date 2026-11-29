@@ -95,6 +95,7 @@ with exact versions and install steps, in [client-mods.md](client-mods.md).
 | [BetterRuins](https://mods.vintagestory.at/betterruins) | 0.6.5 | Yes | 600+ structures: ruins, villages, story locations |
 | [From Golden Combs](https://mods.vintagestory.at/fromgoldencombs) | 2.1.0 | Yes | Deeper beekeeping: ceramic and Langstroth hives, pollination boosts crops |
 | [Player Corpse (Azu Modded)](https://mods.vintagestory.at/playercorpseforkedazu) | 1.16.0 | Yes | On death, your items stay in a corpse you can go back to; admins can restore them with `/returnthings` |
+| [Alchemy](https://mods.vintagestory.at/alchemy) | 2.1.25 | Yes | Potions brewed in a cauldron: drink, coat weapons, or throw; handbook guide in game |
 
 **Adding or changing a mod:**
 
