@@ -14,6 +14,7 @@ from joining.
 | Player Corpse (Azu Modded) | 1.16.0 | [mods.vintagestory.at/playercorpseforkedazu](https://mods.vintagestory.at/playercorpseforkedazu) (`playercorpseforkedazu_1.16.0.zip`). Not the newest file: 1.16.1 is for the next game version |
 | Shelf Obsessed | 2.2.2 | [mods.vintagestory.at/shelfobsessed](https://mods.vintagestory.at/shelfobsessed) (`shelfobsessed_v2.2.2.zip`). Don't also install Shelfish |
 | Sickle [Mold Update] | 1.1.0 | [mods.vintagestory.at/show/mod/79152](https://mods.vintagestory.at/show/mod/79152) (`sickle-1.1.0.zip`) |
+| Visible Ores And Minerals | 1.4.3 | [mods.vintagestory.at/visibleoresandminerals](https://mods.vintagestory.at/visibleoresandminerals) (`visible-ores-and-minerals-v1_4_3.zip`) |
 | Algernon's Watersheds | 7.0.6 | [mods.vintagestory.at/algernonswatersheds](https://mods.vintagestory.at/algernonswatersheds) (`watersheds_7.0.6.zip`) |
 
 Players don't need the server's other mod, Terra Prety. It only shapes the
