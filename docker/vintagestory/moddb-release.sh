@@ -53,4 +53,8 @@ echo "Tested game versions: $tags"
 [[ ",$(jq -r '.tags | join(",")' <<<"$release")," == *",$game_version,"* ]] \
   || echo "WARNING: not tagged for our game version ($game_version)"
 # modinfo keys are case-insensitive in the game; check the common spellings.
+# Unset means true. (jq's // can't be used here: it treats false as missing.)
+if [[ $(jq -r '[.requiredOnClient, .RequiredOnClient] | any(. == false)' <<<"$modinfo" 2>/dev/null) != "true" ]]; then
+  echo "Players need it too: add it to docs/vintagestory/client-mods.md"
+fi
 echo "modinfo: $(jq -c '{modid: (.modid // .ModID), side: (.side // .Side), requiredOnClient, dependencies: (.dependencies // .Dependencies)}' <<<"$modinfo" 2>/dev/null || echo 'unreadable (may be JSON5)')"

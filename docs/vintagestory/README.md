@@ -85,8 +85,8 @@ Artifact Registry and don't publish it.
 Mods are part of the image: each is one `ADD` line in the Dockerfile's mods
 stage, pinned by version and SHA-256, and loaded from
 `/opt/vintagestory-mods` (the install's own `Mods/` is reserved for the base
-game). Players don't install anything by hand: for mods that need to be on
-the client too, the game offers to download them when joining.
+game). Some mods must also be installed by each player: those are listed,
+with exact versions and install steps, in [client-mods.md](client-mods.md).
 
 | Mod | Version | Players need it | What it does |
 |---|---|---|---|
@@ -99,8 +99,9 @@ the client too, the game offers to download them when joining.
 1. `docker/vintagestory/moddb-release.sh <alias> [version]` prints the
    pinned `ADD` line and what to check: tested game versions, whether
    players need it, dependencies.
-2. Add the line (and a row above) in a PR. CI's smoke test boots a fresh
-   world with it.
+2. Add the line (and a row above, plus one in
+   [client-mods.md](client-mods.md) if players need it) in a PR. CI's smoke
+   test boots a fresh world with it.
 3. Deploy with an `image_tag` PR after a snapshot. Worldgen mods only affect
    chunks generated after they're added, so add those before a world is
    started; removing a mod can damage a world.
