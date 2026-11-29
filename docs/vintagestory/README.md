@@ -6,11 +6,40 @@ that's stopped when nobody's playing.
 | Piece | Where | Status |
 |---|---|---|
 | Server image | `docker/vintagestory/`, built by `.github/workflows/image-vintagestory.yml` | Live: `vintagestory-server:1.22.7` in Artifact Registry |
-| VM stack | `live/vintagestory/` (VM, world disk, firewall, IAP SSH, snapshots, DNS) in `us-east4` | Planned |
+| VM stack | `live/vintagestory/`, in `us-east4` near the players | In review |
 | Start/Stop website | The Django site's gamer pages | Planned (phase 3) |
 
 Until the website exists, the server is started and stopped from the command
 line: see [operations.md](operations.md).
+
+## VM stack
+
+`live/vintagestory/` is its own root module (own state, own CI plan and
+apply, after `live/prod`). It looks up the foundation's `vpc-prod`, DNS zone
+and `containers` registry by name.
+
+- **VM:** `e2-standard-2` on Container-Optimized OS (Google's hardened,
+  auto-updating container host), shielded VM, OS Login. systemd runs the
+  image with host networking and the world disk at `/data`. Boot
+  configuration is cloud-init in `files/`, rewritten on every boot.
+- **World disk:** `vintagestory-world`, separate from the VM, formatted on
+  first boot only, `prevent_destroy`, daily snapshots kept 14 days.
+- **Network:** subnet `sb-prod-us-east4` in `vpc-prod`. Port 42420 TCP/UDP is
+  open to the internet (the game's whitelist decides who plays); SSH only
+  from Google's IAP range. An ephemeral public IP, free while stopped.
+- **DNS:** `play.timothyfbowen.com` is its own subzone, delegated (with
+  DNSSEC) from the main zone. The VM updates its A record on boot and may
+  change only that subzone, never the domain's mail records.
+- **Identity:** the `vintagestory-vm` service account can pull from the
+  `containers` repository, write logs and metrics, and edit the `play`
+  subzone. Nothing else.
+- **Stopping:** graceful shutdown (10 minutes), idle auto-stop (20 minutes
+  without players) and a 12-hour limit per start; see
+  [operations.md](operations.md#take-it-down).
+
+**Cost** (rough, us-east4 list prices from memory): about $0.07/hour while
+running, plus about $3/month whether running or not (30 GB of disks, the
+DNS subzone, incremental snapshots).
 
 ## Server image
 

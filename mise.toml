@@ -19,7 +19,7 @@ run = "trivy config --exit-code 1 --severity HIGH,CRITICAL ."
 [tasks.validate]
 description = "Validate every root module without touching remote state"
 run = """
-for dir in bootstrap live/prod; do
+for dir in bootstrap live/prod live/vintagestory; do
   echo "==> $dir"
   tofu -chdir=$dir init -backend=false -input=false >/dev/null && tofu -chdir=$dir validate || exit 1
 done

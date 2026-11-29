@@ -1,0 +1,28 @@
+[Unit]
+Description=Vintage Story server
+Requires=docker.service world-disk.service
+Wants=network-online.target
+After=docker.service world-disk.service network-online.target
+
+[Service]
+EnvironmentFile=/etc/vintagestory/env
+# Docker's registry credentials need a writable home directory.
+Environment=HOME=/var/lib/vintagestory
+ExecStartPre=/bin/mkdir -p /var/lib/vintagestory
+ExecStartPre=/usr/bin/docker-credential-gcr configure-docker --registries=${REGISTRY}
+# The host firewall drops inbound traffic by default; open the game port.
+ExecStartPre=/bin/bash -c 'for p in tcp udp; do iptables -w -C INPUT -p $$p --dport ${GAME_PORT} -j ACCEPT 2>/dev/null || iptables -w -A INPUT -p $$p --dport ${GAME_PORT} -j ACCEPT; done'
+ExecStartPre=-/usr/bin/docker rm -f vintagestory
+ExecStartPre=/usr/bin/docker pull ${IMAGE}
+# Host networking so idle-stop.sh can see player connections.
+ExecStart=/usr/bin/docker run --rm --name vintagestory --network host \
+  --stop-timeout 120 \
+  --mount type=bind,src=/mnt/disks/world/data,dst=/data \
+  ${IMAGE}
+# Sends /stop to the console: the world is saved before the container exits.
+# Every shutdown path (gcloud stop, idle stop, time limit) ends up here.
+ExecStop=/usr/bin/docker stop -t 120 vintagestory
+TimeoutStartSec=15min
+TimeoutStopSec=150
+Restart=on-failure
+RestartSec=10

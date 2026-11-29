@@ -1,29 +1,23 @@
 # Running the Vintage Story server from the command line
 
-> **Status: planned.** This is the operating procedure the VM stack
-> (`live/vintagestory/`) is being built to support. None of these commands
-> work until that stack is applied. The VM, zone, container and DNS names
-> below are the planned ones; confirm them against the stack's outputs once
-> it exists.
-
 The VM is the only thing that's started and stopped. The world lives on a
-separate persistent disk that survives stops, and you pay for the VM only
-while it runs.
+separate disk (`vintagestory-world`) that survives stops, and you pay for the
+VM only while it runs. Until the Start/Stop website exists, this is how the
+server is operated.
 
 ## Setup
 
 Run these from inside this repo so the `tfb` gcloud configuration is active
-(see the root README's first-time setup). You need your Workspace account
-logged in (`gcloud auth login`) with permission to start, stop and SSH to the
-VM.
+(see the root README's first-time setup), logged in with your Workspace
+account. SSH goes only through IAP, so the VM has no open SSH port; every
+`ssh` command below uses `--tunnel-through-iap`.
 
 ```sh
 VM=vintagestory
 ZONE=us-east4-a
 ```
 
-SSH goes only through IAP, so the VM needs no open SSH port. Every `ssh`
-command below uses `--tunnel-through-iap`.
+These match the `instance_name` and `zone` outputs of `live/vintagestory/`.
 
 ## Bring it up
 
@@ -31,13 +25,13 @@ command below uses `--tunnel-through-iap`.
    ```sh
    gcloud compute instances start "$VM" --zone "$ZONE"
    ```
-   On boot, systemd pulls the pinned image and starts the `vintagestory`
-   container with the world disk mounted at `/data`, and the VM points
+   On boot, the VM mounts the world disk, pulls the pinned image, starts the
+   `vintagestory` container under systemd, and points
    `play.timothyfbowen.com` at its new IP.
 
-2. **Wait until it's ready** (about 1–2 minutes). The port opens before the
-   server accepts players, so wait for the container's health status rather
-   than the port:
+2. **Wait until it's ready** (about 1–2 minutes; the very first boot
+   generates the world and takes longer). The port opens before the server
+   accepts players, so wait for the container's health status:
    ```sh
    gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap \
      --command 'sudo docker inspect -f "{{.State.Health.Status}}" vintagestory'
@@ -45,8 +39,11 @@ command below uses `--tunnel-through-iap`.
    `starting` means it's still loading; `healthy` means players can join.
 
 3. **Connect** from the game: *Multiplayer → Add server →
-   `play.timothyfbowen.com`* (port 42420 is the default). If DNS hasn't
-   updated yet, use the VM's current IP:
+   `play.timothyfbowen.com`* (port 42420 is the default).
+
+   That name only resolves publicly once the domain's DNS has moved from
+   GoDaddy to Cloud DNS (root README, first-time setup step 4). Until then,
+   connect to the VM's current IP, which changes on every start:
    ```sh
    gcloud compute instances describe "$VM" --zone "$ZONE" \
      --format='value(networkInterfaces[0].accessConfigs[0].natIP)'
@@ -61,28 +58,40 @@ gcloud compute instances stop "$VM" --zone "$ZONE"
 That's all it takes: the world is saved on the way down. The VM has
 Compute Engine [graceful shutdown](https://docs.cloud.google.com/compute/docs/instances/graceful-shutdown-overview)
 enabled with a 10-minute limit. A stop puts the VM in `PENDING_STOP`, and a
-watcher service on the VM sees that in the `shutdown-status` metadata key. It
-stops the container (which sends `/stop`, so the world saves, in about 30
-seconds), then powers the VM off. Billing ends when the save finishes, not
-after 10 minutes.
+watcher service on the VM sees that in the `shutdown-status` metadata key and
+powers the VM off. Powering off stops the container first (which sends
+`/stop`, so the world saves, in about 30 seconds). Billing ends when the
+save finishes, not after 10 minutes.
 
-This covers every stop: from the command line, from the idle auto-stop, or
-from the website later. Don't pass `--no-graceful-shutdown`, which skips the
-window and can lose recent progress.
+Every way the server stops goes through that same container stop: this
+command, the idle auto-stop, the time limit, and later the website. Don't
+pass `--no-graceful-shutdown`.
 
-You don't have to remember to stop it: the VM shuts itself down after about
-20 minutes with no players, and after a hard time limit regardless.
+You don't have to remember to stop it:
+
+- **Idle auto-stop:** the VM powers itself off after 20 minutes with no
+  players connected, counted from boot, so a start nobody uses also ends.
+- **Hard limit:** Compute Engine stops the VM 12 hours after each start, even
+  if the VM itself is stuck.
+
+Both are variables in `live/vintagestory/variables.tf`.
 
 ## Check on it
 
 ```sh
-# Is the VM running? (RUNNING, TERMINATED = stopped, STOPPING, ...)
+# RUNNING, PENDING_STOP (saving), STOPPING, TERMINATED (= stopped), ...
 gcloud compute instances describe "$VM" --zone "$ZONE" --format='value(status)'
 
 # Follow the server log
 gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap \
   --command 'sudo docker logs -f --tail 50 vintagestory'
+
+# The VM's own services (game, idle-stop, graceful-stop, update-dns, world-disk)
+gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap \
+  --command 'sudo systemctl status vintagestory idle-stop graceful-stop update-dns world-disk'
 ```
+
+Logs also go to Cloud Logging (*Logs Explorer*, resource *VM Instance*).
 
 ## Console commands
 
@@ -94,16 +103,34 @@ gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap \
   --command 'sudo docker exec vintagestory vs-console "/whitelist add PlayerName"'
 ```
 
-## Removing the server entirely
+A new world normally only lets whitelisted players in, so add each player once,
+and use `/op PlayerName` to make someone an admin.
 
-Stopping the VM is the normal "down". To delete the infrastructure itself,
-run `tofu destroy` in `live/vintagestory/`. Snapshot the world disk first,
-because the world is the one thing that can't be rebuilt from this repo:
+## Changing the server
+
+Settings like the game version, machine type and idle time are in
+`live/vintagestory/` and change through a PR like any other infra. The VM
+reads its boot configuration on each start, so a change takes effect the next
+time the server starts. Changing the machine type stops a running VM (saving
+the world) to apply it.
+
+To update the game itself: bump the version in `docker/vintagestory/Dockerfile`
+(see [README.md](README.md)), merge so CI pushes the new image, then set
+`image_tag` to match in a second PR.
+
+## Backups
+
+The world disk is snapshotted daily at 08:00 UTC and snapshots are kept for
+14 days, including after the disk is deleted. Take one by hand before risky
+changes such as adding mods:
 
 ```sh
-gcloud compute disks snapshot <world-disk> --zone "$ZONE" \
-  --snapshot-names "vintagestory-world-$(date +%Y%m%d)"
+gcloud compute disks snapshot vintagestory-world --zone "$ZONE" \
+  --snapshot-names "vintagestory-world-$(date +%Y%m%d-%H%M)"
 ```
 
-The world disk will be protected from accidental deletion, so the destroy
-stops there until that protection is removed on purpose.
+## Removing the server entirely
+
+Stopping the VM is the normal "down". `tofu destroy` in `live/vintagestory/`
+deletes the infrastructure, but the world disk has `prevent_destroy`, so the
+destroy fails until that's removed on purpose. Snapshot the disk first.
