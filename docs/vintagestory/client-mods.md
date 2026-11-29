@@ -6,11 +6,15 @@ from joining.
 
 | Mod | Version | Download |
 |---|---|---|
-| Algernon's Watersheds | 7.0.6 | [mods.vintagestory.at/algernonswatersheds](https://mods.vintagestory.at/algernonswatersheds) (`watersheds_7.0.6.zip`) |
+| Alchemy | 2.1.25 | [mods.vintagestory.at/alchemy](https://mods.vintagestory.at/alchemy) (`alchemy_2.1.25.zip`). Not a 2.2.0 release candidate |
 | BetterRuins | 0.6.5 | [mods.vintagestory.at/betterruins](https://mods.vintagestory.at/betterruins) (`BetterRuinsv0.6.5.zip`) |
 | From Golden Combs | 2.1.0 | [mods.vintagestory.at/fromgoldencombs](https://mods.vintagestory.at/fromgoldencombs) (`FromGoldenCombs-1.22-v2.1.0.zip`) |
-| Alchemy | 2.1.25 | [mods.vintagestory.at/alchemy](https://mods.vintagestory.at/alchemy) (`alchemy_2.1.25.zip`). Not a 2.2.0 release candidate |
+| NDL ExpandedGrowth (Flower Growth Module) | 2.6.2 | [mods.vintagestory.at/show/mod/33677](https://mods.vintagestory.at/show/mod/33677) (`ndlflowergrowth_2.6.2.zip`) |
+| NDL ExpandedGrowth (Mushroom Growth Module) | 2.4.4 | [mods.vintagestory.at/ndlexpandedgrowthmushrooms](https://mods.vintagestory.at/ndlexpandedgrowthmushrooms) (`ndlmushroomgrowth_2.4.4.zip`) |
 | Player Corpse (Azu Modded) | 1.16.0 | [mods.vintagestory.at/playercorpseforkedazu](https://mods.vintagestory.at/playercorpseforkedazu) (`playercorpseforkedazu_1.16.0.zip`). Not the newest file: 1.16.1 is for the next game version |
+| Shelf Obsessed | 2.2.2 | [mods.vintagestory.at/shelfobsessed](https://mods.vintagestory.at/shelfobsessed) (`shelfobsessed_v2.2.2.zip`). Don't also install Shelfish |
+| Sickle [Mold Update] | 1.1.0 | [mods.vintagestory.at/show/mod/79152](https://mods.vintagestory.at/show/mod/79152) (`sickle-1.1.0.zip`) |
+| Algernon's Watersheds | 7.0.6 | [mods.vintagestory.at/algernonswatersheds](https://mods.vintagestory.at/algernonswatersheds) (`watersheds_7.0.6.zip`) |
 
 Players don't need the server's other mod, Terra Prety. It only shapes the
 world on the server.

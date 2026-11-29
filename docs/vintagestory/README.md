@@ -96,6 +96,10 @@ with exact versions and install steps, in [client-mods.md](client-mods.md).
 | [From Golden Combs](https://mods.vintagestory.at/fromgoldencombs) | 2.1.0 | Yes | Deeper beekeeping: ceramic and Langstroth hives, pollination boosts crops |
 | [Player Corpse (Azu Modded)](https://mods.vintagestory.at/playercorpseforkedazu) | 1.16.0 | Yes | On death, your items stay in a corpse you can go back to; admins can restore them with `/returnthings` |
 | [Alchemy](https://mods.vintagestory.at/alchemy) | 2.1.25 | Yes | Potions brewed in a cauldron: drink, coat weapons, or throw; handbook guide in game |
+| [NDL ExpandedGrowth: Flowers](https://mods.vintagestory.at/show/mod/33677) | 2.6.2 | Yes | Propagation hives grow flowers (alchemy ingredients) |
+| [NDL ExpandedGrowth: Mushrooms](https://mods.vintagestory.at/ndlexpandedgrowthmushrooms) | 2.4.4 | Yes | Mushroom troughs and spores. Has an open crash report on 1.22.7 servers (see the Dockerfile) |
+| [Sickle [Mold Update]](https://mods.vintagestory.at/show/mod/79152) | 1.1.0 | Yes | Sickles for gathering wild crops, reeds, flowers and mushrooms |
+| [Shelf Obsessed](https://mods.vintagestory.at/shelfobsessed) | 2.2.2 | Yes | More items fit on shelves, display cases and racks |
 
 **Adding or changing a mod:**
 

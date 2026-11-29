@@ -6,8 +6,9 @@
 #   docker/vintagestory/moddb-release.sh betterruins          # newest stable release for our game version
 #   docker/vintagestory/moddb-release.sh terraprety 7.11.1    # a given version
 #
-# The argument is the mod's URL alias (mods.vintagestory.at/<alias>) or its
-# numeric ModDB id. Needs curl, jq and shasum.
+# The argument is the mod's URL alias (mods.vintagestory.at/<alias>), its
+# numeric mod id, or the number in a mods.vintagestory.at/show/mod/<n> link
+# (an asset id). Needs curl, jq and shasum.
 set -euo pipefail
 
 mod=${1:?usage: moddb-release.sh <alias-or-id> [version]}
@@ -18,9 +19,10 @@ game_version=$(sed -n 's/^ARG VS_VERSION=//p' "$(dirname "$0")/Dockerfile" | hea
 api=https://mods.vintagestory.at/api
 info=$(curl -sSf "$api/mod/$mod")
 if [[ $(jq -r '.statuscode' <<<"$info") != "200" ]]; then
-  # The API doesn't resolve every URL alias (e.g. algernonswatersheds);
-  # look it up in the full mod list instead.
-  id=$(curl -sSf "$api/mods" | jq -r --arg a "$mod" '.mods[] | select(.urlalias == $a) | .modid' | head -1)
+  # The API doesn't resolve every URL alias (e.g. algernonswatersheds), nor
+  # /show/mod/<n> asset ids; look those up in the full mod list instead.
+  id=$(curl -sSf "$api/mods" |
+    jq -r --arg a "$mod" '.mods[] | select(.urlalias == $a or (.assetid | tostring) == $a) | .modid' | head -1)
   [[ -n "$id" ]] || { echo "ModDB has no mod '$mod'" >&2; exit 1; }
   info=$(curl -sSf "$api/mod/$id")
 fi
@@ -47,7 +49,9 @@ curl -sSfL -o "$tmp/mod.zip" "$url"
 sha=$(shasum -a 256 "$tmp/mod.zip" | cut -d' ' -f1)
 modinfo=$(unzip -p "$tmp/mod.zip" modinfo.json 2>/dev/null || echo '{}')
 
-echo "# $name $version: https://mods.vintagestory.at/$mod"
+page=https://mods.vintagestory.at/$mod
+[[ "$mod" =~ ^[0-9]+$ ]] && page=https://mods.vintagestory.at/show/mod/$mod
+echo "# $name $version: $page"
 echo "ADD --chmod=0644 --checksum=sha256:$sha \\"
 echo "    \"$url\" \\"
 echo "    /opt/vintagestory-mods/$file"

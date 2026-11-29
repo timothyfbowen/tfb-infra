@@ -75,6 +75,38 @@ ADD --chmod=0644 --checksum=sha256:9101a3b263171e809fcc5aaedaabb72a87200bc382df5
     "https://moddbcdn.vintagestory.at/alchemy_2.1.25_1e0988acd2f56d4624cd46f34d85778c.zip?dl=alchemy_2.1.25.zip" \
     /opt/vintagestory-mods/alchemy_2.1.25.zip
 
+# The next four were suggested by Alchemy's page, for herbs and storage.
+
+# NDL ExpandedGrowth (Flower Growth Module) 2.6.2: https://mods.vintagestory.at/show/mod/33677
+# Players need it too. Propagation hives grow flowers nearby (soil flowers
+# need farmland). Config: ModConfig/NDLExpandedGrowth/.
+ADD --chmod=0644 --checksum=sha256:f3d0f498b84d5a5f8aac78ab257a88052195abd989185016309248c6ba36b6f9 \
+    "https://moddbcdn.vintagestory.at/ndlflowergrowth_2.6._e046591bd93d5bca253787d005bd1a38.zip?dl=ndlflowergrowth_2.6.2.zip" \
+    /opt/vintagestory-mods/ndlflowergrowth_2.6.2.zip
+
+# NDL ExpandedGrowth (Mushroom Growth Module) 2.4.4: https://mods.vintagestory.at/ndlexpandedgrowthmushrooms
+# Players need it too. Mushroom troughs and spores. Known open report on 1.22.7
+# dedicated servers: a repeating NullReferenceException in spored troughs
+# (GrowIntoFinalBlock) can pile up until the server's error limit stops it.
+# First suspect if the server stops with many trough errors.
+ADD --chmod=0644 --checksum=sha256:8a09256075c75a96524a5f19e247b51c405cda91ba8b2345854acc5965c6d16f \
+    "https://moddbcdn.vintagestory.at/ndlmushroomgrowth_2._515641903c96d1532de28522a4f3a21d.zip?dl=ndlmushroomgrowth_2.4.4.zip" \
+    /opt/vintagestory-mods/ndlmushroomgrowth_2.4.4.zip
+
+# Sickle [Mold Update] 1.1.0: https://mods.vintagestory.at/show/mod/79152
+# Players need it too. Sickles (copper+, cast or smithed) for wild crops,
+# reeds, flowers and mushrooms; not berries. JSON content only.
+ADD --chmod=0644 --checksum=sha256:0159697aa5a0baae7e1ef30330331bbac37bd97583b65149f7a14617c8ecf94e \
+    "https://moddbcdn.vintagestory.at/sickle-1.1.0_29ad0bbf0ff3ca28563f3f5587df682a.zip?dl=sickle-1.1.0.zip" \
+    /opt/vintagestory-mods/sickle-1.1.0.zip
+
+# Shelf Obsessed 2.2.2: https://mods.vintagestory.at/shelfobsessed
+# Players need it too. More items fit on shelves and racks. Never add Shelfish
+# alongside it; empty shelves before updating it.
+ADD --chmod=0644 --checksum=sha256:c63a03bf916863aeface902ea862a0cb15290e1399a482921b8f23a43bb753de \
+    "https://moddbcdn.vintagestory.at/shelfobsessed_v2.2.2_3f822ccbd5478949f51f5897fb5815dd.zip?dl=shelfobsessed_v2.2.2.zip" \
+    /opt/vintagestory-mods/shelfobsessed_v2.2.2.zip
+
 # --- runtime ------------------------------------------------------------------
 FROM ${DOTNET_RUNTIME}
 
