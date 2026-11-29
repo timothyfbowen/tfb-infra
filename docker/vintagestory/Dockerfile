@@ -118,7 +118,7 @@ LABEL org.opencontainers.image.title="vintagestory-server" \
 COPY --from=fetch /opt/vintagestory /opt/vintagestory
 # Not the install's Mods/ folder, which is reserved for the base game.
 COPY --from=mods /opt/vintagestory-mods /opt/vintagestory-mods
-COPY world.json /opt/vintagestory-config/world.json
+COPY world.json server.json /opt/vintagestory-config/
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY --chmod=0755 vs-console /usr/local/bin/vs-console
 COPY --chmod=0755 vs-healthcheck /usr/local/bin/vs-healthcheck

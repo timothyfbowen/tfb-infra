@@ -18,23 +18,47 @@ mkfifo "$console"
 # Start marker for vs-healthcheck: only logs newer than this count as "ready".
 touch /run/vs/started
 
-# A new world is created from world.json (world height, worldgen settings).
-# --setconfig merges those values into serverconfig.json and exits; the
-# world itself is generated on the start below. Existing worlds are never
-# touched: these settings mostly can't change after creation anyway.
-# Two quirks, both found by testing 1.22.7: the JSON must be on one line
-# (multi-line input crashes with a NullReferenceException), and a successful
-# --setconfig exits with status 200.
-if [[ ! -e /data/Saves/default.vcdbs ]]; then
-  echo "No world yet: applying /opt/vintagestory-config/world.json"
-  rc=0
+# The server password is required: there's no whitelist (server.json), so
+# it's the only thing keeping strangers out. On the VM it comes from Secret
+# Manager (live/vintagestory); never start an open server without it.
+password_file=${VS_PASSWORD_FILE:-/run/secrets/server-password}
+if [[ ! -s "$password_file" ]]; then
+  echo "No server password at $password_file: refusing to start an open server" >&2
+  exit 1
+fi
+
+# --setconfig merges JSON into serverconfig.json and exits. Two quirks, both
+# found by testing 1.22.7: the JSON must be on one line (multi-line input
+# crashes with a NullReferenceException), and success exits with status 200.
+# It also prints every value it sets, so the password call passes "quiet".
+set_config() {
+  local json=$1 out=/dev/stdout rc=0
+  [[ "${2:-}" == quiet ]] && out=/dev/null
   dotnet /opt/vintagestory/VintagestoryServer.dll --dataPath /data \
-    --setconfig="$(tr -d '\n' </opt/vintagestory-config/world.json)" || rc=$?
+    --setconfig="$json" >"$out" 2>&1 || rc=$?
   if [[ $rc -ne 0 && $rc -ne 200 ]]; then
-    echo "applying world.json failed (exit $rc)" >&2
+    echo "setting server config failed (exit $rc)" >&2
     exit "$rc"
   fi
+}
+
+# A new world is created from world.json (world height, worldgen settings);
+# the world itself is generated on the start below. Existing worlds are
+# never touched: these settings mostly can't change after creation anyway.
+if [[ ! -e /data/Saves/default.vcdbs ]]; then
+  echo "No world yet: applying /opt/vintagestory-config/world.json"
+  set_config "$(tr -d '\n' </opt/vintagestory-config/world.json)"
 fi
+
+# Server settings (server.json) and the password are applied on every boot,
+# so the repo and Secret Manager always win over edits made on the disk.
+echo "Applying /opt/vintagestory-config/server.json and the server password"
+set_config "$(tr -d '\n' </opt/vintagestory-config/server.json)"
+password=$(<"$password_file")
+password=${password//\\/\\\\}
+password=${password//\"/\\\"}
+set_config "{\"Password\": \"$password\"}" quiet
+unset password
 
 if ((stop_requested)); then
   echo "Stop requested before the server started"

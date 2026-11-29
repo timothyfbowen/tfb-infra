@@ -155,11 +155,36 @@ container log, not in your terminal.
 
 ```sh
 gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap \
-  --command 'sudo docker exec vintagestory vs-console "/whitelist add PlayerName"'
+  --command 'sudo docker exec vintagestory vs-console "/op PlayerName"'
 ```
 
-A new world normally only lets whitelisted players in, so add each player once,
-and use `/op PlayerName` to make someone an admin.
+`/op PlayerName` makes someone an admin. There's no whitelist: anyone with
+the server password can join (below).
+
+## Server password
+
+The server has no whitelist, so the password is the only access control.
+Give it to players directly; it isn't stored in the repo. It lives in
+Secret Manager (`vintagestory-server-password`, the `password_secret`
+output), and the VM applies it on every start. **The server refuses to
+start without one**, so a new or rebuilt setup needs a password before its
+first start.
+
+Set or change it, then restart the server for it to take effect:
+
+```sh
+printf %s 'the-new-password' | gcloud secrets versions add vintagestory-server-password --data-file=-
+```
+
+`printf %s` keeps a trailing newline out of the password. Old versions stay
+in Secret Manager (each costs about $0.06/month beyond the free 6); disable
+or destroy them with `gcloud secrets versions disable|destroy <n>
+--secret=vintagestory-server-password`.
+
+The game also keeps the password, in plain text, in `serverconfig.json` on
+the world disk, which only IAM-authorized admins can reach. Secret Manager
+stays the source of truth: changes made on the disk are overwritten at the
+next start.
 
 ## Changing the server
 
@@ -211,8 +236,9 @@ worldgen mods or `world.json`:
 2. Start the VM, stop the game, and remove the old world, its mod configs,
    the world cache and `serverconfig.json`. Removing the config means the
    new world gets exactly `world.json` plus the game's defaults, with
-   nothing left over from the old one. The whitelist and player roles are
-   kept: they're in `Playerdata/`.
+   nothing left over from the old one. Player roles (admins) are kept:
+   they're in `Playerdata/`. The password and `server.json` settings are
+   applied again on the next start.
    ```sh
    gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap --command \
      'sudo systemctl stop vintagestory idle-stop mark-played &&

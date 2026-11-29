@@ -2,7 +2,10 @@
 # Boot the image on an empty data volume, as a brand-new world, and check:
 #   - the server becomes healthy (world generated, accepting players);
 #   - every mod in the image loaded;
-#   - world.json's settings made it into serverconfig.json;
+#   - world.json's settings made it into serverconfig.json, and the running
+#     world uses them (over the play style preset);
+#   - server.json and the server password are applied, the password never
+#     shows up in the logs, and without a password the server won't start;
 #   - a docker stop saves the world and shuts down cleanly.
 #
 #   docker/vintagestory/smoke-test.sh <image> [timeout-seconds]
@@ -11,6 +14,7 @@
 set -euo pipefail
 
 world_json="$(dirname "$0")/world.json"
+server_json="$(dirname "$0")/server.json"
 
 image=${1:?usage: smoke-test.sh <image> [timeout-seconds]}
 timeout=${2:-900}
@@ -21,7 +25,18 @@ cleanup() {
   docker rm -f "$name" >/dev/null 2>&1 || true
   docker volume rm "$volume" >/dev/null 2>&1 || true
 }
-trap cleanup EXIT
+# Only a run that reaches PASS succeeds. Checking $? isn't enough: bash 3.2
+# (macOS) reports 0 to an EXIT trap after some fatal errors, so a crash
+# would look like a pass.
+passed=0
+finish() {
+  local rc=$?
+  cleanup
+  [[ -n "${tmp:-}" ]] && rm -rf "$tmp"
+  ((passed)) || ((rc)) || rc=1
+  exit "$rc"
+}
+trap finish EXIT
 
 fail() {
   echo "FAIL: $*" >&2
@@ -29,8 +44,40 @@ fail() {
   exit 1
 }
 
+# The game prints booleans as True/False; everything else must match exactly.
+normalize() {
+  case "$1" in
+    True | true) echo true ;;
+    False | false) echo false ;;
+    *) printf '%s\n' "$1" ;;
+  esac
+}
+
+# What to check, read up front so a broken or restructured world.json fails
+# here (jq -e, set -e) instead of silently checking nothing later.
+leaf_pairs='paths(scalars) as $p | [($p | join(".")), (getpath($p) | tojson)] | @tsv'
+config_pairs=$(jq -er "$leaf_pairs" "$world_json" "$server_json")
+world_pairs=$(jq -er '.WorldConfig.WorldConfiguration | to_entries[] | [.key, .value] | @tsv' "$world_json")
+[[ -n "$config_pairs" && -n "$world_pairs" ]] || fail "nothing to check in $world_json"
+
+tmp=$(mktemp -d)
+
+# Without a password the image must refuse to start (there's no whitelist).
+if docker run --rm --platform linux/amd64 "$image" >"$tmp/nopw.log" 2>&1; then
+  fail "started without a server password"
+fi
+grep -q "refusing to start an open server" "$tmp/nopw.log" || fail "no-password start failed for another reason: $(tail -3 "$tmp/nopw.log")"
+echo "No password: refused to start"
+
+# A test password with characters that need JSON escaping.
+password="smoke-$$-\"quote\\back"
+printf '%s' "$password" >"$tmp/server-password"
+chmod 0644 "$tmp/server-password"
+
 docker volume create "$volume" >/dev/null
-docker run -d --name "$name" --platform linux/amd64 -v "$volume:/data" "$image" >/dev/null
+docker run -d --name "$name" --platform linux/amd64 -v "$volume:/data" \
+  --mount "type=bind,src=$tmp/server-password,dst=/run/secrets/server-password,readonly" \
+  "$image" >/dev/null
 
 echo "Waiting up to ${timeout}s for the server to become healthy..."
 start=$SECONDS
@@ -47,8 +94,6 @@ echo "Healthy after $((SECONDS - start))s"
 # ("Mods, sorted by dependency: game, betterruins, ..."); a mod that fails to
 # load is logged as an [Error] and left out of it. The image has no unzip, so
 # read the modinfo files here.
-tmp=$(mktemp -d)
-trap 'cleanup; rm -rf "$tmp"' EXIT
 docker cp -q "$name:/opt/vintagestory-mods" "$tmp/"
 log=$(docker exec "$name" cat /data/Logs/server-main.log)
 loaded=$(grep -m1 -o 'Mods, sorted by dependency: .*' <<<"$log") || fail "no list of loaded mods in the log"
@@ -63,9 +108,6 @@ for zip in "$tmp"/vintagestory-mods/*.zip; do
   grep -qiE "[:,] $modid(,|$)" <<<"$loaded" || fail "mod $modid did not load"
   echo "Mod loaded: $modid"
 done
-if grep -F '[Error]' <<<"$log"; then
-  fail "errors in server-main.log"
-fi
 
 # Every leaf value in world.json must be in serverconfig.json at the same
 # path, as the game stored it.
@@ -74,7 +116,45 @@ while IFS=$'\t' read -r key want; do
   got=$(jq -c --arg k "$key" 'getpath($k | split("."))' <<<"$config")
   [[ "$got" == "$want" ]] || fail "serverconfig.json $key is $got, world.json says $want"
   echo "Config: $key = $got"
-done < <(jq -r 'paths(scalars) as $p | [($p | join(".")), (getpath($p) | tojson)] | @tsv' "$world_json")
+done <<<"$config_pairs"
+
+# And the world must actually use them: a play style preset sets some of
+# the same keys, and ours have to win. Ask the running world.
+# Only output since each query counts, and the key must match exactly (the
+# answer reads "] <key> currently has value: <value>").
+checked=0
+while IFS=$'\t' read -r key want; do
+  since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  docker exec "$name" vs-console "/worldconfig $key"
+  got=""
+  for _ in 1 2 3 4 5; do
+    sleep 1
+    got=$(docker logs --since "$since" "$name" 2>&1 | grep -F "] $key currently has value: " |
+      tail -1 | sed 's/.*currently has value: //' | tr -d '\r' || true)
+    [[ -n "$got" ]] && break
+  done
+  [[ "$(normalize "$got")" == "$(normalize "$want")" ]] ||
+    fail "world uses $key = ${got:-<no answer>}, world.json says $want"
+  echo "World: $key = $got"
+  checked=$((checked + 1))
+done <<<"$world_pairs"
+((checked > 0)) || fail "no world settings were checked"
+
+got=$(jq -r .Password <<<"$config")
+[[ "$got" == "$password" ]] || fail "serverconfig.json Password is not the test password"
+echo "Config: Password set"
+# Capture first: with pipefail, `docker logs | grep -q` can't be trusted to
+# report a match.
+container_log=$(docker logs "$name" 2>&1)
+if grep -qF "$password" <<<"$container_log"; then
+  fail "the server password appears in the container log"
+fi
+
+# Errors anywhere in this run's log, including from the queries above.
+log=$(docker exec "$name" cat /data/Logs/server-main.log)
+if grep -F '[Error]' <<<"$log"; then
+  fail "errors in server-main.log"
+fi
 
 echo "Stopping (graceful /stop)..."
 docker stop -t 120 "$name" >/dev/null
@@ -84,4 +164,5 @@ shutdown=$(docker logs "$name" 2>&1 | sed -n '/Handling Console Command \/stop/,
 [[ -n "$shutdown" ]] || fail "/stop never reached the server"
 grep -q "World saved!" <<<"$shutdown" || fail "world not saved on stop"
 grep -q "Stopped the server!" <<<"$shutdown" || fail "no clean shutdown in the log"
+passed=1
 echo "PASS"

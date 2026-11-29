@@ -7,7 +7,15 @@
     "WorldConfiguration": {
       "landformScale": "3",
       "upheavelCommonness": "0",
-      "playerMoveSpeed": "1.75"
+      "playerMoveSpeed": "1.75",
+      "polarEquatorDistance": "50000",
+      "worldEdge": "blocked",
+      "colorAccurateWorldmap": "true",
+      "propickNodeSearchRadius": "8",
+      "allowFireSpread": "false",
+      "allowFallingBlocks": "false",
+      "daysPerMonth": "12",
+      "graceTimer": "3"
     }
   }
 }

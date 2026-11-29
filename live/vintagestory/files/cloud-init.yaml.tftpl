@@ -13,6 +13,7 @@ write_files:
       DNS_ZONE=${dns_zone}
       DNS_NAME=${dns_name}
       IDLE_MINUTES=${idle_minutes}
+      PASSWORD_SECRET=${password_secret}
 %{ for name, content in files ~}
   - path: ${endswith(name, ".service") ? "/etc/systemd/system" : "/etc/vintagestory"}/${name}
     permissions: "0644"
