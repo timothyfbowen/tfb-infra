@@ -3,7 +3,7 @@
 # before adding it. Nothing is changed; paste the line into the Dockerfile's
 # mods stage yourself.
 #
-#   docker/vintagestory/moddb-release.sh betterruins          # latest release
+#   docker/vintagestory/moddb-release.sh betterruins          # newest stable release for our game version
 #   docker/vintagestory/moddb-release.sh terraprety 7.11.1    # a given version
 #
 # The argument is the mod's URL alias (mods.vintagestory.at/<alias>) or its
@@ -29,7 +29,10 @@ if [[ -n "$want" ]]; then
   release=$(jq -e --arg v "$want" '.mod.releases[] | select(.modversion == $v)' <<<"$info") \
     || { echo "no release $want of $mod" >&2; exit 1; }
 else
-  release=$(jq '.mod.releases[0]' <<<"$info")
+  # Newest stable release tagged for our game version: the newest overall
+  # may be for the next game version, or a pre-release (-pre, -rc).
+  release=$(jq -e --arg g "$game_version" '[.mod.releases[] | select((.tags | index($g)) and (.modversion | test("-") | not))][0]' <<<"$info") \
+    || { echo "no release of $mod is tagged for $game_version; pass a version to override" >&2; exit 1; }
 fi
 
 name=$(jq -r '.mod.name' <<<"$info")

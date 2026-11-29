@@ -94,6 +94,7 @@ with exact versions and install steps, in [client-mods.md](client-mods.md).
 | [Algernon's Watersheds](https://mods.vintagestory.at/algernonswatersheds) | 7.0.6 | Yes | Streams, rivers, erosion, groundwater; made to pair with Terra Prety |
 | [BetterRuins](https://mods.vintagestory.at/betterruins) | 0.6.5 | Yes | 600+ structures: ruins, villages, story locations |
 | [From Golden Combs](https://mods.vintagestory.at/fromgoldencombs) | 2.1.0 | Yes | Deeper beekeeping: ceramic and Langstroth hives, pollination boosts crops |
+| [Player Corpse (Azu Modded)](https://mods.vintagestory.at/playercorpseforkedazu) | 1.16.0 | Yes | On death, your items stay in a corpse you can go back to; admins can restore them with `/returnthings` |
 
 **Adding or changing a mod:**
 

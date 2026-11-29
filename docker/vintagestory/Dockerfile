@@ -58,6 +58,15 @@ ADD --chmod=0644 --checksum=sha256:f07ebc5244835332d95be3b84c463de85a96a83ba221d
     "https://moddbcdn.vintagestory.at/FromGoldenCombs-1.22_c354c354291c59cabd3d5052c5270d46.zip?dl=FromGoldenCombs-1.22-v2.1.0.zip" \
     /opt/vintagestory-mods/FromGoldenCombs-1.22-v2.1.0.zip
 
+# Player Corpse (Azu Modded) 1.16.0: https://mods.vintagestory.at/playercorpseforkedazu
+# Players need it too. A maintained 1.22 fork of PlayerCorpse; never add the
+# original or another fork alongside it ("Assembly with same name is already
+# loaded"). 1.16.1 is for the 1.23 pre-release. Admins can recover items
+# with /returnthings.
+ADD --chmod=0644 --checksum=sha256:6d840eef57369ceca6663017e438d3a340ab9a5b0269573f62766db6f75ac66f \
+    "https://moddbcdn.vintagestory.at/playercorpseforkedaz_3aba8ac6be091314f2122b085055a80e.zip?dl=playercorpseforkedazu_1.16.0.zip" \
+    /opt/vintagestory-mods/playercorpseforkedazu_1.16.0.zip
+
 # --- runtime ------------------------------------------------------------------
 FROM ${DOTNET_RUNTIME}
 

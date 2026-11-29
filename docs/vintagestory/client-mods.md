@@ -9,6 +9,7 @@ from joining.
 | Algernon's Watersheds | 7.0.6 | [mods.vintagestory.at/algernonswatersheds](https://mods.vintagestory.at/algernonswatersheds) (`watersheds_7.0.6.zip`) |
 | BetterRuins | 0.6.5 | [mods.vintagestory.at/betterruins](https://mods.vintagestory.at/betterruins) (`BetterRuinsv0.6.5.zip`) |
 | From Golden Combs | 2.1.0 | [mods.vintagestory.at/fromgoldencombs](https://mods.vintagestory.at/fromgoldencombs) (`FromGoldenCombs-1.22-v2.1.0.zip`) |
+| Player Corpse (Azu Modded) | 1.16.0 | [mods.vintagestory.at/playercorpseforkedazu](https://mods.vintagestory.at/playercorpseforkedazu) (`playercorpseforkedazu_1.16.0.zip`). Not the newest file: 1.16.1 is for the next game version |
 
 Players don't need the server's other mod, Terra Prety. It only shapes the
 world on the server.
