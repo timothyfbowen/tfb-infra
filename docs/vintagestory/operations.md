@@ -90,9 +90,9 @@ gcloud compute instances describe "$VM" --zone "$ZONE" --format='value(status)'
 gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap \
   --command 'sudo docker logs -f --tail 50 vintagestory'
 
-# The VM's own services (game, idle-stop, graceful-stop, update-dns, world-disk)
+# The VM's own services (game, idle-stop, graceful-stop, mark-played, update-dns, world-disk)
 gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap \
-  --command 'sudo systemctl status vintagestory idle-stop graceful-stop update-dns world-disk'
+  --command 'sudo systemctl status vintagestory idle-stop graceful-stop mark-played update-dns world-disk'
 ```
 
 ## Logs
@@ -187,6 +187,18 @@ To roll back, set `image_tag` to the previous build. If the world was
 started with the new image, restore the snapshot too: a world opened with a
 mod may not load cleanly without it.
 
+**Which builds stay available:** the first time a player connects, the VM
+tags its build `played-<build>`, and the registry keeps played builds
+forever. Other builds are kept while they're among the 10 newest or younger
+than 30 days. So every build a world has been played on can be rolled back
+to; a build that was deployed but never played can eventually expire. List
+them with:
+
+```sh
+gcloud artifacts docker tags list \
+  us-central1-docker.pkg.dev/tfb-prod-96a8/containers/vintagestory-server
+```
+
 ## Starting a fresh world
 
 The image creates a new world from `docker/vintagestory/world.json` (world
@@ -196,20 +208,29 @@ worldgen mods or `world.json`:
 
 1. Snapshot the world disk (Backups below), even if you don't plan to keep
    the old world.
-2. Start the VM, stop the game, and remove the old world, its mod configs
-   and the world cache. `serverconfig.json` (whitelist, roles) is kept, and
-   `world.json` is merged into it on the next start:
+2. Start the VM, stop the game, and remove the old world, its mod configs,
+   the world cache and `serverconfig.json`. Removing the config means the
+   new world gets exactly `world.json` plus the game's defaults, with
+   nothing left over from the old one. The whitelist and player roles are
+   kept: they're in `Playerdata/`.
    ```sh
    gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap --command \
-     'sudo systemctl stop vintagestory idle-stop &&
-      cd /mnt/disks/world/data && sudo rm -rf Saves ModConfig Cache &&
+     'sudo systemctl stop vintagestory idle-stop mark-played &&
+      cd /mnt/disks/world/data &&
+      sudo rm -rf Saves ModConfig Cache serverconfig.json &&
       sudo systemctl poweroff'
    ```
 3. If this goes with an image change, deploy it now (above).
 4. Start the VM. The first boot generates the new world, which takes several
    minutes with the worldgen mods; wait for `healthy` as usual.
-5. Record the new world's seed in `docs/vintagestory/README.md`:
-   `grep -i seed /mnt/disks/world/data/Logs/server-main.log`.
+5. Record the new world's seed in `docs/vintagestory/README.md`. The game
+   prints it with the `/info seed` console command (tested on 1.22.7;
+   there's no `/seed`):
+   ```sh
+   gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap --command \
+     'sudo docker exec vintagestory vs-console "/info seed"; sleep 2;
+      sudo docker logs --tail 3 vintagestory'
+   ```
 
 ## Backups
 

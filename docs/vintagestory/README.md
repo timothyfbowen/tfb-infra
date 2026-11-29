@@ -31,8 +31,9 @@ and `containers` registry by name.
   DNSSEC) from the main zone. The VM updates its A record on boot and may
   change only that subzone, never the domain's mail records.
 - **Identity:** the `vintagestory-vm` service account can pull from the
-  `containers` repository, write logs and metrics, and edit the `play`
-  subzone. Nothing else.
+  `containers` repository and create tags there (to mark a build as
+  played), write logs and metrics, and edit the `play` subzone. Nothing
+  else.
 - **Stopping:** graceful shutdown (10 minutes), idle auto-stop (20 minutes
   without players) and a 12-hour limit per start; see
   [operations.md](operations.md#take-it-down).
@@ -63,9 +64,10 @@ non-root user. World, config, logs and mods live in `/data`.
   no image change (game, mods, base image patch) reaches the server until
   an `image_tag` PR deploys it, after a snapshot. See
   [operations.md](operations.md#deploying-a-new-image-game-update-mod-change-base-image-patch).
-- **Old images:** every tag starting with the game version (`1.*`) is kept
-  forever by the registry's cleanup policy, so the running build and
-  anything to roll back to never disappear.
+- **Old images:** builds a world has been played on are tagged
+  `played-<build>` by the VM and kept forever; the rest expire after 30
+  days unless they're among the 10 newest. See
+  [operations.md](operations.md#deploying-a-new-image-game-update-mod-change-base-image-patch).
 - **CI** (`.github/workflows/image-vintagestory.yml`): PRs build, scan and
   smoke-test (`smoke-test.sh`: a fresh world boots healthy, every mod loads,
   `world.json` is applied, a stop saves cleanly); `main` also pushes

@@ -15,7 +15,7 @@ modules/media/    Image buckets (originals, renditions) and the resize job's ser
 live/prod/        Composes the modules plus Artifact Registry for the prod environment
 live/vintagestory/  Vintage Story game server VM (docs/vintagestory/)
 docker/vintagestory/  Vintage Story dedicated server image
-docs/             Longer docs, one folder per topic (docs/vintagestory/: the game server)
+docs/             Longer docs, one folder per topic (docs/vintagestory/: the game server); docs/improvements.md: planned features
 .github/workflows CI/CD for each live/ stack (see below) and the server image
 ```
 

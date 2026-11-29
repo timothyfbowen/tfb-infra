@@ -17,12 +17,18 @@ want=${2:-}
 game_version=$(sed -n 's/^ARG VS_VERSION=//p' "$(dirname "$0")/Dockerfile" | head -1)
 
 api=https://mods.vintagestory.at/api
-info=$(curl -sSf "$api/mod/$mod")
-if [[ $(jq -r '.statuscode' <<<"$info") != "200" ]]; then
-  # The API doesn't resolve every URL alias (e.g. algernonswatersheds), nor
-  # /show/mod/<n> asset ids; look those up in the full mod list instead.
-  id=$(curl -sSf "$api/mods" |
-    jq -r --arg a "$mod" '.mods[] | select(.urlalias == $a or (.assetid | tostring) == $a) | .modid' | head -1)
+# /api/mod/<x> takes a mod id or most URL aliases. A number from a
+# /show/mod/<n> link is an asset id, which can equal some other mod's id, so
+# numbers are looked up as asset ids first; aliases the API doesn't resolve
+# (e.g. algernonswatersheds) are looked up in the full list too.
+lookup() {
+  curl -sSf "$api/mods" | jq -r --arg a "$1" --arg f "$2" '.mods[] | select((.[$f] | tostring) == $a) | .modid' | head -1
+}
+id=""
+[[ "$mod" =~ ^[0-9]+$ ]] && id=$(lookup "$mod" assetid)
+info=$(curl -sS "$api/mod/${id:-$mod}")
+if [[ $(jq -r '.statuscode' <<<"$info" 2>/dev/null) != "200" ]]; then
+  id=$(lookup "$mod" urlalias)
   [[ -n "$id" ]] || { echo "ModDB has no mod '$mod'" >&2; exit 1; }
   info=$(curl -sSf "$api/mod/$id")
 fi
@@ -60,8 +66,9 @@ echo "Tested game versions: $tags"
 [[ ",$(jq -r '.tags | join(",")' <<<"$release")," == *",$game_version,"* ]] \
   || echo "WARNING: not tagged for our game version ($game_version)"
 # modinfo keys are case-insensitive in the game; check the common spellings.
-# Unset means true. (jq's // can't be used here: it treats false as missing.)
-if [[ $(jq -r '[.requiredOnClient, .RequiredOnClient] | any(. == false)' <<<"$modinfo" 2>/dev/null) != "true" ]]; then
+# Players need it unless requiredOnClient is false or side is server. Unset
+# means true. (jq's // can't be used here: it treats false as missing.)
+if [[ $(jq -r '([.requiredOnClient, .RequiredOnClient] | any(. == false)) or ([.side, .Side] | any(ascii_downcase? == "server"))' <<<"$modinfo" 2>/dev/null) != "true" ]]; then
   echo "Players need it too: add it to docs/vintagestory/client-mods.md"
 fi
 echo "modinfo: $(jq -c '{modid: (.modid // .ModID), side: (.side // .Side), requiredOnClient, dependencies: (.dependencies // .Dependencies)}' <<<"$modinfo" 2>/dev/null || echo 'unreadable (may be JSON5)')"

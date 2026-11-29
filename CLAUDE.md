@@ -90,8 +90,11 @@ everything as if a hiring manager will read it. Start with `README.md` and
   Update the ruleset in the same change.
 - `tflint --init` in CI needs `GITHUB_TOKEN`, or it hits API rate limits.
 - Artifact Registry's cleanup policy (`live/prod`) deletes old images. Any
-  tag a workload deploys must match a `KEEP` rule, or it can vanish while
-  still in use (game-version tags have one).
+  image a workload depends on long-term needs a `KEEP` rule. For the game
+  server that's `played-*` (the VM tags its build when a player connects);
+  a deployed but never-played build is only kept as one of the 10 newest or
+  for 30 days. Don't add a rule that keeps every build: storage grows
+  forever.
 - Renovate must never bump the Vintage Story version: game updates can break
   a world, so they're manual (Dockerfile, then `image_tag`). Renovate only
   takes .NET 10 base image digests.

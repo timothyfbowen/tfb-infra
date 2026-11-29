@@ -6,7 +6,11 @@
 #   - a docker stop saves the world and shuts down cleanly.
 #
 #   docker/vintagestory/smoke-test.sh <image> [timeout-seconds]
+#
+# Needs docker, jq and unzip.
 set -euo pipefail
+
+world_json="$(dirname "$0")/world.json"
 
 image=${1:?usage: smoke-test.sh <image> [timeout-seconds]}
 timeout=${2:-900}
@@ -50,9 +54,12 @@ log=$(docker exec "$name" cat /data/Logs/server-main.log)
 loaded=$(grep -m1 -o 'Mods, sorted by dependency: .*' <<<"$log") || fail "no list of loaded mods in the log"
 echo "$loaded"
 for zip in "$tmp"/vintagestory-mods/*.zip; do
-  modid=$(unzip -p "$zip" modinfo.json | grep -io '"modid"[^,]*' | head -1 |
-    sed -E 's/.*:[[:space:]]*"([^"]+)".*/\1/')
-  [[ -n "$modid" ]] || fail "no modid in $(basename "$zip")"
+  # Code-only mods may have no modinfo.json, and modinfo may be JSON5
+  # (unquoted keys), so match loosely and fail with a reason, not set -e.
+  modid=$( (unzip -p "$zip" modinfo.json 2>/dev/null || true) |
+    grep -ioE '"?modid"?[[:space:]]*:[[:space:]]*"[^"]+"' | head -1 |
+    sed -E 's/.*"([^"]+)"$/\1/' || true)
+  [[ -n "$modid" ]] || fail "can't read a modid from $(basename "$zip") (no root modinfo.json?)"
   grep -qiE "[:,] $modid(,|$)" <<<"$loaded" || fail "mod $modid did not load"
   echo "Mod loaded: $modid"
 done
@@ -60,12 +67,14 @@ if grep -F '[Error]' <<<"$log"; then
   fail "errors in server-main.log"
 fi
 
-# world.json values, as the game stored them.
+# Every leaf value in world.json must be in serverconfig.json at the same
+# path, as the game stored it.
 config=$(docker exec "$name" cat /data/serverconfig.json)
-for want in '"MapSizeY": 448' '"landformScale": "3"' '"upheavelCommonness": "0"' '"playerMoveSpeed": "1.75"'; do
-  grep -qF "$want" <<<"$config" || fail "serverconfig.json lacks $want"
-  echo "Config: $want"
-done
+while IFS=$'\t' read -r key want; do
+  got=$(jq -c --arg k "$key" 'getpath($k | split("."))' <<<"$config")
+  [[ "$got" == "$want" ]] || fail "serverconfig.json $key is $got, world.json says $want"
+  echo "Config: $key = $got"
+done < <(jq -r 'paths(scalars) as $p | [($p | join(".")), (getpath($p) | tojson)] | @tsv' "$world_json")
 
 echo "Stopping (graceful /stop)..."
 docker stop -t 120 "$name" >/dev/null

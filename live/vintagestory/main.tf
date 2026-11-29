@@ -126,8 +126,8 @@ resource "google_dns_record_set" "play_ds" {
 }
 
 # ---------------------------------------------------------------------------
-# Identity: the VM can pull the image, write logs and metrics, and update its
-# own DNS record. Nothing else.
+# Identity: the VM can pull the image, tag it as played, write logs and
+# metrics, and update its own DNS record. Nothing else.
 # ---------------------------------------------------------------------------
 resource "google_service_account" "vm" {
   account_id   = "${local.name}-vm"
@@ -138,6 +138,23 @@ resource "google_artifact_registry_repository_iam_member" "vm_pull" {
   location   = data.google_artifact_registry_repository.containers.location
   repository = data.google_artifact_registry_repository.containers.name
   role       = "roles/artifactregistry.reader"
+  member     = google_service_account.vm.member
+}
+
+# Tag the running build played-<build> when a player connects
+# (files/mark-played.sh), so the registry keeps it. Creating tags only: the
+# VM can't push, move or delete images.
+resource "google_project_iam_custom_role" "image_tagger" {
+  role_id     = "${local.name}ImageTagger"
+  title       = "Vintage Story image tagger"
+  description = "Create tags in a repository it's granted on"
+  permissions = ["artifactregistry.tags.create"]
+}
+
+resource "google_artifact_registry_repository_iam_member" "vm_tag" {
+  location   = data.google_artifact_registry_repository.containers.location
+  repository = data.google_artifact_registry_repository.containers.name
+  role       = google_project_iam_custom_role.image_tagger.id
   member     = google_service_account.vm.member
 }
 
@@ -290,7 +307,7 @@ resource "google_compute_instance" "this" {
       dns_name     = local.fqdn
       idle_minutes = var.idle_minutes
       files = {
-        for f in ["vintagestory.service", "mount-world.sh", "update-dns.sh", "idle-stop.sh", "graceful-stop.sh"] :
+        for f in ["vintagestory.service", "mount-world.sh", "update-dns.sh", "idle-stop.sh", "graceful-stop.sh", "mark-played.sh"] :
         f => file("${path.module}/files/${f}")
       }
     })
@@ -298,6 +315,7 @@ resource "google_compute_instance" "this" {
 
   depends_on = [
     google_artifact_registry_repository_iam_member.vm_pull,
+    google_artifact_registry_repository_iam_member.vm_tag,
     google_dns_managed_zone_iam_member.vm,
   ]
 }

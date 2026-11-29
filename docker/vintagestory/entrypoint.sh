@@ -5,6 +5,12 @@
 #   - admins can send console commands with `vs-console "<command>"`.
 set -euo pipefail
 
+# Until the server is running, a stop just gets remembered. Without a
+# handler, bash as PID 1 would ignore SIGTERM and the container would wait
+# out the whole stop timeout.
+stop_requested=0
+trap 'stop_requested=1' TERM INT
+
 console=/run/vs/console
 rm -f "$console"
 mkfifo "$console"
@@ -30,6 +36,11 @@ if [[ ! -e /data/Saves/default.vcdbs ]]; then
   fi
 fi
 
+if ((stop_requested)); then
+  echo "Stop requested before the server started"
+  exit 0
+fi
+
 # Hold the pipe open read-write so the server never sees EOF on stdin when a
 # vs-console writer disconnects.
 exec 3<>"$console"
@@ -39,6 +50,9 @@ dotnet /opt/vintagestory/VintagestoryServer.dll --dataPath /data \
 pid=$!
 
 trap 'echo "/stop" >&3' TERM INT
+# A stop that arrived while the server was launching: pass it on now. The
+# console pipe buffers it until the server reads it.
+if ((stop_requested)); then echo "/stop" >&3; fi
 
 # `wait` returns early when a trapped signal arrives, so keep waiting until
 # the server process has actually exited, then pass its exit status through.
