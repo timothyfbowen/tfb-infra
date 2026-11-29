@@ -12,7 +12,7 @@ data "google_dns_managed_zone" "parent" {
 }
 
 data "google_artifact_registry_repository" "containers" {
-  location      = "us-central1"
+  location      = var.registry_location
   repository_id = "containers"
 }
 
@@ -27,7 +27,7 @@ locals {
 # Network
 # ---------------------------------------------------------------------------
 resource "google_compute_subnetwork" "this" {
-  name                     = "sb-prod-${var.region}"
+  name                     = "sb-${local.name}-${var.region}" # distinct from the foundation's sb-prod-*
   network                  = data.google_compute_network.prod.id
   region                   = var.region
   ip_cidr_range            = var.subnet_cidr
@@ -149,9 +149,25 @@ resource "google_project_iam_member" "vm" {
   member  = google_service_account.vm.member
 }
 
+# Enough to update the A record, nothing more: dns.admin would also let the
+# VM delete the zone or turn off its DNSSEC.
+resource "google_project_iam_custom_role" "dns_record_updater" {
+  role_id     = "${local.name}DnsRecordUpdater"
+  title       = "Vintage Story DNS record updater"
+  description = "Update record sets in a zone it's granted on"
+  permissions = [
+    "dns.changes.create",
+    "dns.changes.get",
+    "dns.managedZones.get",
+    "dns.resourceRecordSets.get",
+    "dns.resourceRecordSets.list",
+    "dns.resourceRecordSets.update",
+  ]
+}
+
 resource "google_dns_managed_zone_iam_member" "vm" {
   managed_zone = google_dns_managed_zone.play.name
-  role         = "roles/dns.admin"
+  role         = google_project_iam_custom_role.dns_record_updater.id
   member       = google_service_account.vm.member
 }
 

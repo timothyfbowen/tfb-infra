@@ -42,6 +42,8 @@ write_files:
       Type=oneshot
       EnvironmentFile=/etc/vintagestory/env
       ExecStart=/bin/bash /etc/vintagestory/update-dns.sh
+      # The script retries for up to 10 minutes.
+      TimeoutStartSec=11min
   - path: /etc/systemd/system/idle-stop.service
     permissions: "0644"
     content: |
@@ -65,4 +67,5 @@ write_files:
 
 runcmd:
   - systemctl daemon-reload
-  - systemctl start graceful-stop.service update-dns.service vintagestory.service idle-stop.service
+  # --no-block: start them side by side; the game shouldn't wait on DNS.
+  - systemctl start --no-block graceful-stop.service update-dns.service vintagestory.service idle-stop.service

@@ -19,6 +19,12 @@ variable "subnet_cidr" {
   default     = "10.20.0.0/24"
 }
 
+variable "registry_location" {
+  description = "Region of the foundation's containers repository (live/prod's region)."
+  type        = string
+  default     = "us-central1"
+}
+
 variable "machine_type" {
   description = "About 1 GB plus 300 MB per player, and 4 threads, per the game's server guide."
   type        = string

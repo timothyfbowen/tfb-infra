@@ -38,7 +38,12 @@ jobs:
           # requests share a small per-IP limit that hosted runners exhaust.
           GITHUB_TOKEN: ${{ github.token }}
 
+  # Stacks wait for the static checks on PRs (check is skipped otherwise).
+  # They don't depend on each other: each only reads foundation resources
+  # that already exist. If a change needs both, merge the foundation first.
   prod:
+    needs: check
+    if: ${{ !cancelled() && needs.check.result != 'failure' }}
     uses: ./.github/workflows/tofu-stack.yml
     with:
       workdir: live/prod
@@ -49,10 +54,9 @@ jobs:
       pull-requests: write # plan comment
       issues: write # drift issue
 
-  # Reads foundation resources (network, DNS zone, registry), so it runs after
-  # prod has applied.
   vintagestory:
-    needs: prod
+    needs: check
+    if: ${{ !cancelled() && needs.check.result != 'failure' }}
     uses: ./.github/workflows/tofu-stack.yml
     with:
       workdir: live/vintagestory

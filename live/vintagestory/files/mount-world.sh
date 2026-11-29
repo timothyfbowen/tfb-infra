@@ -8,6 +8,19 @@ mnt=/mnt/disks/world
 
 [[ -b "$dev" ]] || { echo "world disk $dev not attached" >&2; exit 1; }
 
+prepare_data_dir() {
+  # The container runs as UID 1654 (the .NET images' "app" user).
+  mkdir -p "$mnt/data"
+  chown 1654:1654 "$mnt/data"
+}
+
+# Already mounted (e.g. the service was restarted): fsck refuses a mounted
+# disk, and there's nothing to format.
+if mountpoint -q "$mnt"; then
+  prepare_data_dir
+  exit 0
+fi
+
 # blkid exits 2 only when it finds no filesystem signature. Any other failure
 # must not lead to formatting a disk that holds the world.
 set +e
@@ -27,8 +40,5 @@ esac
 fsck.ext4 -p "$dev" || [[ $? -lt 4 ]]
 
 mkdir -p "$mnt"
-mountpoint -q "$mnt" || mount -o discard,defaults "$dev" "$mnt"
-
-# The container runs as UID 1654 (the .NET images' "app" user).
-mkdir -p "$mnt/data"
-chown 1654:1654 "$mnt/data"
+mount -o discard,defaults "$dev" "$mnt"
+prepare_data_dir

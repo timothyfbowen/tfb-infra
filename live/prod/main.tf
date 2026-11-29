@@ -40,6 +40,19 @@ resource "google_artifact_registry_repository" "containers" {
     }
   }
 
+  # Game-version tags (vintagestory-server:1.22.7, ...) are what the VM runs
+  # and what a rollback needs, so they're never cleaned up. There are only a
+  # handful; sha-<commit> tags still expire.
+  cleanup_policies {
+    id     = "keep-game-versions"
+    action = "KEEP"
+    condition {
+      tag_state             = "TAGGED"
+      package_name_prefixes = ["vintagestory-server"]
+      tag_prefixes          = ["1."]
+    }
+  }
+
   cleanup_policies {
     id     = "delete-old"
     action = "DELETE"

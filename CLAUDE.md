@@ -74,6 +74,12 @@ everything as if a hiring manager will read it. Start with `README.md` and
 - IAM and workload identity changes can take minutes to propagate; a fresh
   permission error right after an apply may just need a rerun.
 - `tflint --init` in CI needs `GITHUB_TOKEN`, or it hits API rate limits.
+- Artifact Registry's cleanup policy (`live/prod`) deletes old images. Any
+  tag a workload deploys must match a `KEEP` rule, or it can vanish while
+  still in use (game-version tags have one).
+- Renovate must never bump the Vintage Story version: game updates can break
+  a world, so they're manual (Dockerfile, then `image_tag`). Renovate only
+  takes .NET 10 base image digests.
 - DNS for the domain is still at GoDaddy. Records in Cloud DNS don't resolve
   publicly until the nameservers move, and the Workspace mail records must be
   migrated first (README, first-time setup step 4).

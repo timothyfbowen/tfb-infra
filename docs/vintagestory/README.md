@@ -56,7 +56,14 @@ non-root user. World, config, logs and mods live in `/data`.
   earlier, while mods are still loading.
 - **Updating the game:** bump `VS_VERSION` and `VS_SHA256` together in the
   Dockerfile (versions and checksums come from
-  `https://api.vintagestory.at/stable.json`).
+  `https://api.vintagestory.at/stable.json`), then set `image_tag` in
+  `live/vintagestory/` in a second PR. This is always done by hand: a game
+  update can break an existing world, so snapshot first. Renovate only
+  updates the .NET 10 base image digest; its rebuild keeps the same game
+  version tag, and the VM picks up the patched image on its next start.
+- **Old images:** game-version tags are kept forever by the registry's
+  cleanup policy, so the running version and anything to roll back to never
+  disappear; `sha-<commit>` tags expire after 30 days.
 - **CI** (`.github/workflows/image-vintagestory.yml`): PRs build and scan;
   `main` also pushes `:<version>` and `:sha-<commit>` to Artifact Registry as
   `image-publisher`, which can write to the `containers` repository only.

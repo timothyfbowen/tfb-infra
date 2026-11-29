@@ -5,7 +5,13 @@
   "packageRules": [
     { "matchManagers": ["github-actions"], "groupName": "GitHub Actions" },
     { "matchManagers": ["mise", "tflint-plugin"], "groupName": "tooling" },
-    { "matchManagers": ["terraform"], "groupName": "OpenTofu providers" }
+    { "matchManagers": ["terraform"], "groupName": "OpenTofu providers" },
+    {
+      "description": "The game targets .NET 10: take base image patches (digest updates), never a new major runtime. The game version itself (VS_VERSION) isn't tracked by Renovate and is only bumped by hand.",
+      "matchPackageNames": ["mcr.microsoft.com/dotnet/runtime"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    }
   ],
   "lockFileMaintenance": { "enabled": true, "schedule": ["before 6am on monday"] }
 }
