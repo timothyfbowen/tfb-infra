@@ -43,11 +43,14 @@ ZONE=$(tofu output -raw zone)
    `starting` means it's still loading; `healthy` means players can join.
 
 3. **Connect** from the game: *Multiplayer → Add server →
-   `play.timothyfbowen.com`* (port 42420 is the default).
+   `play.timothyfbowen.com`* (port 42420 is the default), with the server
+   password. Players install the client mods first
+   ([client-mods.md](client-mods.md)).
 
-   That name only resolves publicly once the domain's DNS has moved from
-   GoDaddy to Cloud DNS (root README, first-time setup step 4). Until then,
-   connect to the VM's current IP, which changes on every start:
+   The name is updated by the VM on every boot (60-second TTL). `play` is
+   delegated from GoDaddy to Cloud DNS with NS records, while the rest of
+   the domain is still at GoDaddy. If the name ever looks stale, the VM's
+   current IP is:
    ```sh
    gcloud compute instances describe "$VM" --zone "$ZONE" \
      --format='value(networkInterfaces[0].accessConfigs[0].natIP)'

@@ -13,6 +13,9 @@ everything as if a hiring manager will read it. Start with `README.md` and
   push`, opening PRs. Read-only commands (`tofu plan`, `gcloud ... list`,
   `gh run view`) are fine.
 - `bootstrap/` is only ever applied locally by the owner. CI never applies it.
+  Apply it from `main` after the PR merges, so what's applied is what was
+  reviewed. Exception: when the merge's own CI needs the change (e.g. a new
+  CI identity), apply from the reviewed branch right before merging.
 - Before a PR: `mise run check` (fmt, validate, tflint, trivy) passes, and
   `tofu plan` has been run for every stack the change touches. In the PR,
   describe the plan summary and how the change was verified, including what
@@ -113,9 +116,12 @@ everything as if a hiring manager will read it. Start with `README.md` and
   `~/.zprofile` (login shells only). Non-login shells need
   `export PATH="$HOME/.docker/bin:$PATH"`, which also provides
   `docker-credential-desktop`.
-- DNS for the domain is still at GoDaddy. Records in Cloud DNS don't resolve
-  publicly until the nameservers move, and the Workspace mail records must be
-  migrated first (README, first-time setup step 4).
+- DNS for the domain is still at GoDaddy, except `play.timothyfbowen.com`,
+  which GoDaddy delegates to its Cloud DNS subzone with four NS records. Other
+  records in the Cloud DNS parent zone don't resolve publicly until the
+  domain's nameservers move, and the Workspace mail records must be migrated
+  first (README, first-time setup step 4). The parent zone already has the
+  `play` NS and DS records, so `play` keeps working through that move.
 - Run `gcloud` from inside the repo so mise activates the `tfb` gcloud
   configuration.
 
