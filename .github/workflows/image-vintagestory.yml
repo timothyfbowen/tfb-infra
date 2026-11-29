@@ -1,0 +1,96 @@
+name: image-vintagestory
+
+# Builds the Vintage Story server image. PRs build and scan only; main also
+# pushes to Artifact Registry as image-publisher, which can write to the
+# "containers" repository and nothing else.
+
+on:
+  pull_request:
+    paths:
+      - docker/vintagestory/**
+      - .github/workflows/image-vintagestory.yml
+  push:
+    branches: [main]
+    paths:
+      - docker/vintagestory/**
+      - .github/workflows/image-vintagestory.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # OIDC token for workload identity federation (main only)
+
+concurrency:
+  group: image-vintagestory-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CONTEXT: docker/vintagestory
+  REGISTRY: us-central1-docker.pkg.dev
+  IMAGE: us-central1-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/containers/vintagestory-server
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+
+      - name: Read game version
+        id: meta
+        run: |
+          version=$(sed -n 's/^ARG VS_VERSION=//p' "$CONTEXT/Dockerfile" | head -1)
+          [ -n "$version" ] || { echo "VS_VERSION not found in Dockerfile" >&2; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Build once and load it locally so it can be scanned before any push.
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ env.CONTEXT }}
+          platforms: linux/amd64
+          load: true
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.meta.outputs.version }}
+            ${{ env.IMAGE }}:${{ steps.meta.outputs.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Scan image
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # avoids rate limits fetching the vuln DB
+        run: >
+          trivy image --exit-code 1 --ignore-unfixed --severity HIGH,CRITICAL
+          --ignorefile "$CONTEXT/.trivyignore"
+          "$IMAGE:${{ steps.meta.outputs.sha }}"
+
+      - name: Authenticate to Google Cloud
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: image-publisher@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+          token_format: access_token
+
+      - name: Log in to Artifact Registry
+        if: steps.auth.outcome == 'success'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: oauth2accesstoken
+          password: ${{ steps.auth.outputs.access_token }}
+
+      - name: Push
+        if: steps.auth.outcome == 'success'
+        run: |
+          docker push "$IMAGE:${{ steps.meta.outputs.version }}"
+          docker push "$IMAGE:${{ steps.meta.outputs.sha }}"
+          {
+            echo "Pushed:"
+            echo "- \`$IMAGE:${{ steps.meta.outputs.version }}\`"
+            echo "- \`$IMAGE:${{ steps.meta.outputs.sha }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

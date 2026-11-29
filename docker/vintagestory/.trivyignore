@@ -1,0 +1,9 @@
+# Accepted findings for the Vintage Story server image. Each entry needs a
+# reason and an expiry date, after which CI fails again and it gets
+# re-reviewed.
+
+# System.Drawing.Common 4.5.0 is bundled by the game itself
+# (/opt/vintagestory/Lib), so we can't upgrade it. On Linux it does all image
+# work through libgdiplus, which this image deliberately doesn't install, so
+# the vulnerable image-processing path can't run. Recheck on each game update.
+CVE-2021-24112 exp:2027-06-01

@@ -14,3 +14,7 @@ output "plan_service_account" {
 output "apply_service_account" {
   value = google_service_account.apply.email
 }
+
+output "image_publisher_service_account" {
+  value = google_service_account.image_publisher.email
+}

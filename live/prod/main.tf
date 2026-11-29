@@ -48,3 +48,16 @@ resource "google_artifact_registry_repository" "containers" {
     }
   }
 }
+
+# The CI image publisher (created in bootstrap) may push to this repository
+# only.
+data "google_service_account" "image_publisher" {
+  account_id = "image-publisher"
+}
+
+resource "google_artifact_registry_repository_iam_member" "image_publisher" {
+  location   = google_artifact_registry_repository.containers.location
+  repository = google_artifact_registry_repository.containers.name
+  role       = "roles/artifactregistry.writer"
+  member     = data.google_service_account.image_publisher.member
+}
