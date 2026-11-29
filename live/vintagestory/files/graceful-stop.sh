@@ -1,11 +1,13 @@
 #!/bin/bash
-# Graceful shutdown: on a stop, Compute Engine sets shutdown-status to
-# PENDING_STOP and waits up to the configured limit. Power off as soon as
+# Graceful shutdown: on a stop, Compute Engine sets shutdown-details/stop-state
+# to PENDING_STOP and waits up to the configured limit. Power off as soon as
 # that happens, so the world saves right away (vintagestory.service's stop)
 # and billing ends when it's done rather than at the limit.
 set -uo pipefail
 
-url="http://metadata.google.internal/computeMetadata/v1/instance/attributes/shutdown-status"
+# Checked on a live VM during a stop: instance/attributes/shutdown-status
+# (from a docs example) doesn't exist; this key does.
+url="http://metadata.google.internal/computeMetadata/v1/instance/shutdown-details/stop-state"
 etag=0
 
 while true; do
