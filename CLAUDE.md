@@ -30,8 +30,9 @@ everything as if a hiring manager will read it. Start with `README.md` and
   `live/vintagestory/`). Each is its own root module with its own state
   prefix and looks up foundation resources by name with data sources. Add
   each new stack to `mise.toml` (`validate`), `.gitignore` (tfvars
-  allowlist) and `.github/workflows/tofu.yml` (one job calling
-  `tofu-stack.yml`).
+  allowlist), `.github/workflows/tofu.yml` (one job calling
+  `tofu-stack.yml`) and the `protect-main` ruleset's required checks
+  (`<stack> / plan-pr`).
 - `docker/<image>/`: container images, built by their own workflow.
 - `docs/<topic>/`: anything longer than a README section. The root README
   stays an overview.
@@ -73,6 +74,11 @@ everything as if a hiring manager will read it. Start with `README.md` and
   `sub`: new GitHub repos use immutable subject claims.
 - IAM and workload identity changes can take minutes to propagate; a fresh
   permission error right after an apply may just need a rerun.
+- The `protect-main` ruleset requires status checks by exact job name
+  (currently `check`, `prod / plan-pr`, `vintagestory / plan-pr`). Renaming,
+  adding or moving a CI job into a reusable workflow changes the name; a
+  required name that never reports shows as "Expected" and blocks every PR.
+  Update the ruleset in the same change.
 - `tflint --init` in CI needs `GITHUB_TOKEN`, or it hits API rate limits.
 - Artifact Registry's cleanup policy (`live/prod`) deletes old images. Any
   tag a workload deploys must match a `KEEP` rule, or it can vanish while
