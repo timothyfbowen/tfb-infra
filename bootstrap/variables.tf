@@ -23,8 +23,16 @@ variable "github_owner" {
   default = "timothyfbowen"
 }
 
-variable "github_repos" {
-  description = "Repos allowed to authenticate from GitHub Actions (infra now, app repo later)."
-  type        = list(string)
-  default     = ["tfb-infra"]
+# One variable per repo rather than a list: each repo gets its own
+# identities, so a binding can't accidentally apply to every repo.
+variable "infra_repo" {
+  description = "This repo. Its main branch can impersonate tofu-apply (Owner)."
+  type        = string
+  default     = "tfb-infra"
+}
+
+variable "tfblog_repo" {
+  description = "The Django site's repo. It can only impersonate tfblog-deployer."
+  type        = string
+  default     = "tfblog"
 }
