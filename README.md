@@ -8,14 +8,14 @@ layer's outputs via remote state.
 ## Layout
 
 ```
-bootstrap/        APIs, state bucket, GitHub workload identity federation, budget. Applied once, locally.
+bootstrap/        APIs, state bucket, GitHub workload identity federation, org policies, budget. Applied locally.
 modules/network/  VPC, subnet, private services access (for Cloud SQL), optional Cloud NAT
 modules/dns/      Cloud DNS zone (DNSSEC on) and static records (Workspace mail etc.)
 modules/media/    Image buckets (originals, renditions) and the resize job's service account
 live/prod/        Composes the modules plus Artifact Registry for the prod environment
 live/vintagestory/  Vintage Story game server VM (docs/vintagestory/)
 docker/vintagestory/  Vintage Story dedicated server image
-docs/             Longer docs, one folder per topic (docs/vintagestory/: the game server); docs/improvements.md: planned features
+docs/             Longer docs, one folder per topic (docs/vintagestory/: the game server, docs/org-policies/); docs/improvements.md: planned features
 .github/workflows CI/CD for each live/ stack (see below) and the server image
 ```
 
@@ -77,8 +77,8 @@ a refresh token in `~/.config/gcloud/application_default_credentials.json`
 | Laptop `~/.config/gcloud/` | Your gcloud and ADC refresh tokens | Yes |
 | Secret Manager (app layer, later) | Application secrets such as DB admin passwords | Yes |
 
-**Never:** service account keys (the org's secure-by-default policy blocks
-creating them), secrets in tfvars, git, workflow files or CI logs.
+**Never:** service account keys (an organization policy set in `bootstrap/`
+blocks creating them; see [docs/org-policies/](docs/org-policies/)), secrets in tfvars, git, workflow files or CI logs.
 
 **Revoking CI access:** remove the repo from the provider's
 `attribute_condition` in `bootstrap/main.tf` and apply `bootstrap/` locally,
@@ -90,10 +90,14 @@ can always be repaired from a laptop with admin credentials.
 
 - Network, private services access, IAM and workload identity are free. Cloud
   NAT is off by default (`enable_nat`); Cloud Run doesn't need it.
+- Org policies: believed to be free (an estimate: Google's org policy docs
+  don't mention pricing). Dry-run denials are audit log entries, a
+  handful at most.
 - Cloud DNS zone: ~$0.20/month. Buckets are in `us-central1`, a Cloud Storage
   always-free region.
-- Nothing is public: the org's domain-restricted sharing policy blocks
-  `allUsers`, so images are served through the app (and later a CDN).
+- Nothing is public: buckets enforce public access prevention, so images are
+  served through the app (and later a CDN). Domain-restricted sharing (no
+  `allUsers` grants anywhere) is in dry run; see docs/org-policies/.
 - `bootstrap/` creates a $25/month budget alert.
 
 ## First-time setup
@@ -126,6 +130,10 @@ the same thing CI runs.
    tofu init
    tofu apply -var project_id=<id> -var billing_account=<billing-id>
    ```
+   The org policies need Organization Policy Administrator
+   (`roles/orgpolicy.policyAdmin`) on the organization. On a brand-new
+   project the Org Policy API is enabled in the same apply and may not be
+   ready yet; if the policies fail with `SERVICE_DISABLED`, rerun the apply.
 2. **Move bootstrap state into the bucket it just created.** The `backend "gcs"`
    block in `bootstrap/versions.tf` is already present, so for a brand-new
    project comment it out for step 1, then restore it and run

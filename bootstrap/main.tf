@@ -15,6 +15,7 @@ locals {
     "iam.googleapis.com",
     "iamcredentials.googleapis.com",
     "iap.googleapis.com",
+    "orgpolicy.googleapis.com",
     "pubsub.googleapis.com",
     "run.googleapis.com",
     "secretmanager.googleapis.com",
@@ -31,6 +32,88 @@ resource "google_project_service" "this" {
 
   service            = each.value
   disable_on_destroy = false
+}
+
+# ---------------------------------------------------------------------------
+# Organization policies on this project
+# ---------------------------------------------------------------------------
+# The organization predates Google's secure-by-default policies (May 2024)
+# and sets none of its own, so the guardrails this repo relies on are set
+# here, on the project. Applying these needs Organization Policy
+# Administrator, granted on the organization; tofu-apply (project Owner)
+# can't change them, so CI can't loosen them. Managed constraints are
+# Google's recommended versions of the older ones.
+
+# No service account keys: CI uses workload identity federation, and
+# workloads use attached service accounts.
+resource "google_org_policy_policy" "disable_sa_key_creation" {
+  name   = "projects/${var.project_id}/policies/iam.managed.disableServiceAccountKeyCreation"
+  parent = "projects/${var.project_id}"
+
+  spec {
+    rules {
+      enforce = "TRUE"
+    }
+  }
+
+  depends_on = [google_project_service.this]
+}
+
+# Cloud SQL instances get private IPs only (reached over vpc-prod).
+# Consequence: nothing outside the VPC can connect, including a laptop
+# running `gcloud sql connect` or the Cloud SQL Auth Proxy (it needs an
+# existing network path). Admin operations (backups, restore, import and
+# export through Cloud Storage) go through the Cloud SQL Admin API instead.
+# Interactive psql goes through a VM inside the VPC; see docs/org-policies/.
+resource "google_org_policy_policy" "sql_restrict_public_ip" {
+  name   = "projects/${var.project_id}/policies/sql.managed.restrictPublicIp"
+  parent = "projects/${var.project_id}"
+
+  spec {
+    rules {
+      enforce = "TRUE"
+    }
+  }
+
+  depends_on = [google_project_service.this]
+}
+
+# Domain-restricted sharing: IAM grants only to principals in this
+# organization (its users and groups, service accounts, service agents and
+# workload identity pools), so nothing can be granted to allUsers or an
+# outside account.
+#
+# Dry run only, for now. The constraint checks every member of a policy
+# whenever that policy changes, and the buckets carry members Cloud Storage
+# adds itself (projectOwner:, projectEditor:, projectViewer:) that Google's
+# docs don't place in the organization's principal set. If they aren't,
+# enforcing would block every later IAM change on those buckets. Dry run
+# logs would-be denials without blocking; enforce once the logs are clean
+# (docs/org-policies/).
+resource "google_org_policy_policy" "allowed_policy_members" {
+  name   = "projects/${var.project_id}/policies/iam.managed.allowedPolicyMembers"
+  parent = "projects/${var.project_id}"
+
+  dry_run_spec {
+    rules {
+      enforce = "TRUE"
+      parameters = jsonencode({
+        allowedPrincipalSets  = ["//cloudresourcemanager.googleapis.com/organizations/${data.google_project.this.org_id}"]
+        allowedMemberSubjects = []
+      })
+    }
+  }
+
+  lifecycle {
+    # org_id is empty for a project under a folder, which would leave an
+    # allow list matching nobody.
+    precondition {
+      condition     = data.google_project.this.org_id != ""
+      error_message = "The project has no org_id (is it under a folder?); set the organization ID explicitly."
+    }
+  }
+
+  depends_on = [google_project_service.this]
 }
 
 # ---------------------------------------------------------------------------

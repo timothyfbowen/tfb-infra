@@ -1,8 +1,8 @@
 # Image pipeline storage:
 #   originals  - browser uploads land here via signed URLs from the app
 #   renditions - resized WebP/AVIF written by the resize job, served by the
-#                app (and later a CDN). Not public: the org's domain-restricted
-#                sharing policy blocks allUsers, and we keep it that way.
+#                app (and later a CDN). Not public: public access prevention is
+#                enforced on both buckets, and we keep it that way.
 #
 # Both buckets use Google-managed encryption rather than CMEK (GCP-0066): a
 # customer-managed key adds key-loss risk and IAM wiring without changing who

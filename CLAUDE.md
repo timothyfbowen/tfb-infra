@@ -26,7 +26,7 @@ everything as if a hiring manager will read it. Start with `README.md` and
 ## Layout and boundaries
 
 - `bootstrap/`: APIs, state bucket, CI identities (workload identity
-  federation), budget.
+  federation), org policies on the project, budget.
 - `live/prod/`: the foundation (network, DNS zone, buckets, Artifact
   Registry), composed from `modules/`.
 - `live/<stack>/`: workloads on top of the foundation (e.g.
@@ -44,8 +44,8 @@ everything as if a hiring manager will read it. Start with `README.md` and
 
 - **Least privilege.** Every workload gets its own service account with only
   the roles it needs, granted on the narrowest resource (a repository, a
-  zone), not the project. No service account keys, ever (the org blocks them
-  anyway).
+  zone), not the project. No service account keys, ever (a project org policy
+  set in `bootstrap/` blocks them).
 - **No secrets in git**, tfvars, workflow files or logs. Committed tfvars
   hold identifiers only; secrets go in Secret Manager.
 - **Every security exception is explained.** A `#trivy:ignore:<ID>` has a
@@ -124,6 +124,15 @@ everything as if a hiring manager will read it. Start with `README.md` and
   `play` NS and DS records, so `play` keeps working through that move.
 - Run `gcloud` from inside the repo so mise activates the `tfb` gcloud
   configuration.
+- The organization (2018) predates Google's secure-by-default policies and
+  sets none itself; the docs here wrongly claimed it blocked keys and
+  `allUsers`. Org policies live in `bootstrap/` on the project
+  (docs/org-policies/). Check claims with `gcloud org-policies describe
+  <constraint> --effective --project=tfb-prod-96a8`, not from docs.
+- `iam.managed.allowedPolicyMembers` checks every member of a policy on each
+  change, so one disallowed member blocks all later edits to that policy.
+  It stays in dry run until the deliberate test in docs/org-policies/
+  passes; an empty audit log proves nothing.
 
 ## Keeping this file current
 
