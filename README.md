@@ -29,7 +29,8 @@ docs/             Longer docs, one folder per topic (docs/vintagestory/: the gam
 
 `bootstrap/` is never applied by CI; it controls CI's own permissions.
 Actions are pinned to commit SHAs, and Renovate (`renovate.json`) opens
-weekly PRs for actions, mise tools, the tflint plugin and providers.
+weekly PRs for actions, mise tools, the tflint plugin, providers and mise
+itself (pinned through `mise-action`'s `version:` input).
 
 The original AWS version of this layer is kept on the `aws-foundation` branch for reference.
 

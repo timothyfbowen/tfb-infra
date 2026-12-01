@@ -16,9 +16,9 @@
   ],
   "customManagers": [
     {
-      "description": "mise's own version, the mise-action `version:` input in workflows, marked with a # renovate: comment.",
+      "description": "mise's own version, the mise-action `version:` input in workflows and composite actions, marked with a # renovate: comment.",
       "customType": "regex",
-      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      "managerFilePatterns": ["/^\\.github/(workflows|actions)/.+\\.ya?ml$/"],
       "matchStrings": ["# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+version: (?<currentValue>\\S+)"],
       "extractVersionTemplate": "^v?(?<version>.+)$"
     }
