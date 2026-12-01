@@ -18,3 +18,8 @@ output "apply_service_account" {
 output "image_publisher_service_account" {
   value = google_service_account.image_publisher.email
 }
+
+output "tfblog_deployer_service_account" {
+  description = "For tfblog's deploy job, and looked up by name in live/tfblog."
+  value       = google_service_account.tfblog_deployer.email
+}

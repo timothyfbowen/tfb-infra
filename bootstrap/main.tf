@@ -92,10 +92,11 @@ resource "google_iam_workload_identity_pool_provider" "github" {
     "attribute.repo_ref"   = "assertion.repository + ':' + assertion.ref"
   }
 
-  # Only tokens from this owner's listed repos are accepted at all.
+  # Only tokens from these repos are accepted at all. Being allowed here
+  # grants nothing by itself: each identity below is bound to one repo.
   attribute_condition = format(
     "assertion.repository in [%s]",
-    join(", ", [for r in var.github_repos : "'${var.github_owner}/${r}'"])
+    join(", ", [for r in [var.infra_repo, var.tfblog_repo] : "'${var.github_owner}/${r}'"])
   )
 
   oidc {
@@ -105,9 +106,33 @@ resource "google_iam_workload_identity_pool_provider" "github" {
 
 locals {
   pool = google_iam_workload_identity_pool.github.name
+
+  infra_repo_principal  = "principalSet://iam.googleapis.com/${local.pool}/attribute.repository/${var.github_owner}/${var.infra_repo}"
+  infra_main_principal  = "principalSet://iam.googleapis.com/${local.pool}/attribute.repo_ref/${var.github_owner}/${var.infra_repo}:refs/heads/main"
+  tfblog_main_principal = "principalSet://iam.googleapis.com/${local.pool}/attribute.repo_ref/${var.github_owner}/${var.tfblog_repo}:refs/heads/main"
 }
 
-# Plan: impersonable from any workflow run in the listed repos (incl. PRs).
+# The bindings below used to be for_each over a list of repos, which gave
+# every listed repo every identity. These keep the existing tfb-infra
+# bindings in place instead of recreating them.
+moved {
+  from = google_service_account_iam_member.plan_wif["tfb-infra"]
+  to   = google_service_account_iam_member.plan_wif
+}
+
+moved {
+  from = google_service_account_iam_member.apply_wif["tfb-infra"]
+  to   = google_service_account_iam_member.apply_wif
+}
+
+moved {
+  from = google_service_account_iam_member.image_publisher_wif["tfb-infra"]
+  to   = google_service_account_iam_member.image_publisher_wif
+}
+
+# --- tfb-infra's identities -------------------------------------------------
+
+# Plan: impersonable from any workflow run in tfb-infra (incl. PRs).
 # Read-only on the project, plus write access to state for lockfiles.
 resource "google_service_account" "plan" {
   account_id   = "tofu-plan"
@@ -131,11 +156,9 @@ resource "google_storage_bucket_iam_member" "plan_state" {
 }
 
 resource "google_service_account_iam_member" "plan_wif" {
-  for_each = toset(var.github_repos)
-
   service_account_id = google_service_account.plan.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principalSet://iam.googleapis.com/${local.pool}/attribute.repository/${var.github_owner}/${each.value}"
+  member             = local.infra_repo_principal
 }
 
 # Apply: impersonable only by runs on main. That includes "production"
@@ -155,11 +178,9 @@ resource "google_project_iam_member" "apply_owner" {
 }
 
 resource "google_service_account_iam_member" "apply_wif" {
-  for_each = toset(var.github_repos)
-
   service_account_id = google_service_account.apply.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principalSet://iam.googleapis.com/${local.pool}/attribute.repo_ref/${var.github_owner}/${each.value}:refs/heads/main"
+  member             = local.infra_main_principal
 }
 
 # Image publisher: pushes container images from main. It has no project
@@ -173,11 +194,29 @@ resource "google_service_account" "image_publisher" {
 }
 
 resource "google_service_account_iam_member" "image_publisher_wif" {
-  for_each = toset(var.github_repos)
-
   service_account_id = google_service_account.image_publisher.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principalSet://iam.googleapis.com/${local.pool}/attribute.repo_ref/${var.github_owner}/${each.value}:refs/heads/main"
+  member             = local.infra_main_principal
+}
+
+# --- tfblog's identity ------------------------------------------------------
+
+# Deployer: tfblog's main branch pushes the site's image, runs its migrate
+# job and deploys new revisions. It has no roles here; they're granted in
+# live/tfblog on the repository, the service, the job and the runtime service
+# account, which don't exist yet when bootstrap runs. tfblog never manages
+# infrastructure, so it gets no plan or apply identity.
+resource "google_service_account" "tfblog_deployer" {
+  account_id   = "tfblog-deployer"
+  display_name = "tfblog deployer (GitHub Actions)"
+
+  depends_on = [google_project_service.this]
+}
+
+resource "google_service_account_iam_member" "tfblog_deployer_wif" {
+  service_account_id = google_service_account.tfblog_deployer.name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = local.tfblog_main_principal
 }
 
 # ---------------------------------------------------------------------------

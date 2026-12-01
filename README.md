@@ -42,14 +42,21 @@ granted to identities through IAM, and every token used is short-lived.
 GitHub-signed OIDC token, exchanges it with Google STS, and impersonates a
 service account for about an hour. Nothing is stored.
 
+Identities are granted per repo: a repo allowed by the pool can only use
+the service accounts bound to it.
+
 | Service account | Who can impersonate it | Grants |
 |---|---|---|
 | `tofu-plan` | Any workflow run in this repo (incl. PRs) | Viewer, Security Reviewer, read/write on state objects (lockfiles) |
-| `tofu-apply` | Only runs on `main` (incl. `production` environment jobs, which GitHub restricts to `main`) | Owner (to be narrowed) |
-| `image-publisher` | Only runs on `main` | Artifact Registry writer on the `containers` repository only |
+| `tofu-apply` | Only runs on this repo's `main` (incl. `production` environment jobs, which GitHub restricts to `main`) | Owner (to be narrowed) |
+| `image-publisher` | Only runs on this repo's `main` | Artifact Registry writer on the `containers` repository only |
+| `tfblog-deployer` | Only runs on `main` in `tfblog` (the Django site) | Nothing in bootstrap. `live/tfblog` grants push to `containers`, deploy rights on the site's Cloud Run service and migrate job, and acting as the site's runtime service account |
 
-The pool provider rejects tokens from any repo not listed in
-`bootstrap/variables.tf` (`github_repos`). Bindings match on mapped token
+The site's repo gets no plan or apply identity: all of its infrastructure is
+defined and applied here, and its CI only ships new images.
+
+The pool provider rejects tokens from any repo other than `infra_repo` and
+`tfblog_repo` in `bootstrap/variables.tf`. Bindings match on mapped token
 attributes (`repository`, and `repo_ref` = repository + ref), not on the
 `sub` claim, because GitHub's subject format varies by repo (new repos
 default to immutable subjects that embed numeric owner and repo IDs).
@@ -73,8 +80,9 @@ a refresh token in `~/.config/gcloud/application_default_credentials.json`
 **Never:** service account keys (the org's secure-by-default policy blocks
 creating them), secrets in tfvars, git, workflow files or CI logs.
 
-**Revoking CI access:** remove the repo from `github_repos` and apply
-`bootstrap/` locally, or disable the service accounts in an emergency.
+**Revoking CI access:** remove the repo from the provider's
+`attribute_condition` in `bootstrap/main.tf` and apply `bootstrap/` locally,
+or disable the service accounts in an emergency.
 Because `bootstrap/` is only ever applied locally, a broken CI identity
 can always be repaired from a laptop with admin credentials.
 
