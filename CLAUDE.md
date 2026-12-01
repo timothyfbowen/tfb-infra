@@ -93,6 +93,12 @@ everything as if a hiring manager will read it. Start with `README.md` and
   required name that never reports shows as "Expected" and blocks every PR.
   Update the ruleset in the same change.
 - `tflint --init` in CI needs `GITHUB_TOKEN`, or it hits API rate limits.
+- mise itself is pinned wherever `mise-action` runs: both workflows and the
+  `tofu-init` composite action (`version:`).
+  Unpinned, the action takes the newest mise: 2026.11.16 couldn't install
+  tflint from scratch ("no checksum entry found"). The mise cache hid it
+  until a `mise.toml` change caused a fresh install. Test a mise bump with a
+  fresh install, e.g. in a `debian` container.
 - Artifact Registry's cleanup policy (`live/prod`) deletes old images. Any
   image a workload depends on long-term needs a `KEEP` rule. For the game
   server that's `played-*` (the VM tags its build when a player connects);
