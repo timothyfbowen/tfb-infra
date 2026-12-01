@@ -17,6 +17,12 @@ These are managed constraints, which Google recommends over the older
 versions (`iam.disableServiceAccountKeyCreation`, `sql.restrictPublicIp`,
 `iam.allowedPolicyMemberDomains`).
 
+The legacy `iam.allowedPolicyMemberDomains` is the one Google enforces on
+new organizations. The managed version was chosen because it supports dry
+run and per-principal exceptions. With the legacy one, a service agent that
+needs a grant means turning the constraint off, granting, and turning it
+back on.
+
 ## Reaching a private-IP-only database
 
 With public IP blocked, nothing outside `vpc-prod` has a network path to a
@@ -77,23 +83,54 @@ count as part of the organization. If they don't, enforcing would block IAM
 changes on the state and media buckets.
 
 In dry run, would-be denials are written to the project's policy audit log
-(`cloudaudit.googleapis.com/policy`) and nothing is blocked. After some IAM
-changes have gone through (a CI apply that touches a bucket's or service
-account's IAM, for example), look for violations:
+(`cloudaudit.googleapis.com/policy`) and nothing is blocked. Waiting for
+denials isn't enough: dry run only evaluates policies that are written while
+it's on, and an empty log can't tell "nothing would be denied" from "nothing
+changed". Google's Policy Simulator doesn't help either: the Org Policy API
+marks this constraint `supportsDryRun` but not `supportsSimulation`. So it's
+tested deliberately, one uncertain kind of member at a time.
+
+To find denials:
 
 ```sh
 gcloud logging read \
   'protoPayload.metadata.dryRunResult="DENIED" AND protoPayload.metadata.liveResult="ALLOWED"' \
-  --project=tfb-prod-96a8 --freshness=30d
+  --project=tfb-prod-96a8 --freshness=1d
 ```
 
-Not yet verified: whether these entries need Data Access audit logs turned
-on. Google's dry-run page doesn't say.
+The test (creates and deletes a scratch bucket; costs nothing measurable):
 
-- **No denials** after real IAM changes: change `dry_run_spec` to `spec` in
-  `bootstrap/main.tf` and apply.
-- **Denials:** each entry names the member. Add it to
-  `allowedMemberSubjects` if it should stay, or remove it.
+1. **Positive control.** Create an empty scratch bucket and grant a role on
+   it to a principal outside the organization, such as
+   `serviceAccount:chat-api-push@system.gserviceaccount.com` (a Google-owned
+   account Google's docs list as needing an exception). Expect a denial in
+   the log. This shows dry-run logging works, and whether it needs Data
+   Access audit logs, which Google's dry-run page doesn't say.
+2. **Bucket convenience members.** On the same bucket, which gets
+   `projectOwner:`, `projectEditor:` and `projectViewer:` automatically,
+   remove the outside grant, then grant a role to a service account in this
+   project. A denial now means the convenience members are outside the
+   principal set, and every bucket would be affected.
+3. **Project policy.** Its uncertain members are Google-managed accounts
+   (`…@cloudservices.gserviceaccount.com`, service agents, the default
+   Compute service account). The first project-level grant after this
+   policy is applied (e.g. `live/tfblog`'s `cloudsql.client`) is the test;
+   check the log after it.
+4. Delete the scratch bucket.
+
+Then:
+
+- **Step 1 logged a denial, and steps 2 and 3 didn't:** change `dry_run_spec`
+  to `spec` in `bootstrap/main.tf` and apply.
+- **Step 1 logged nothing:** dry-run logging isn't working as expected;
+  don't enforce until that's understood.
+- **Step 2 or 3 logged a denial:** the entry names the member. Add it to
+  `allowedMemberSubjects` (convenience members) or decide to remove it from
+  the policy, then rerun the step.
+
+If enforcement still blocks something later, it fails loudly (the IAM write
+is refused, naming the policy) and removes no access. Switch back to
+`dry_run_spec` in bootstrap and apply from a laptop.
 
 Sources:
 [secure-by-default organizations](https://docs.cloud.google.com/resource-manager/docs/secure-by-default-organizations),
