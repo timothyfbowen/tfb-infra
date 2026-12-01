@@ -41,14 +41,16 @@ output "pg_instance_name" {
 }
 
 output "pg_connection_name" {
-  value = google_sql_database_instance.pg.connection_name
+  description = "project:region:instance, for Cloud SQL tooling (Auth Proxy, gcloud). Not for a /cloudsql socket: that path is for public IP."
+  value       = google_sql_database_instance.pg.connection_name
 }
 
 output "pg_private_ip" {
-  value = google_sql_database_instance.pg.private_ip_address
+  description = "What apps connect to: TCP port 5432, TLS required (sslmode=require), from a client tagged pg_client_network_tag."
+  value       = google_sql_database_instance.pg.private_ip_address
 }
 
 output "pg_client_network_tag" {
   description = "Network tag a client (Cloud Run revision, VM) needs to reach the database."
-  value       = "pg-client"
+  value       = local.pg_client_tag
 }

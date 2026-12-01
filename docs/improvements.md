@@ -10,8 +10,8 @@ nothing separates them yet. Users created through Cloud SQL's API are members
 of `cloudsqlsuperuser`, and PostgreSQL lets every user connect to every
 database by default, so one app's credentials could read another's data.
 
-**Today:** one app (tfblog), with its own database and user created in
-`live/tfblog`.
+**Today:** no app uses the instance yet. tfblog is the first, with its own
+database and user in a planned `live/tfblog` stack.
 
 **Required before a second app joins:** give each app a non-superuser role
 that owns only its database, and `REVOKE CONNECT ON DATABASE ... FROM

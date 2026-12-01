@@ -76,6 +76,11 @@ resource "google_artifact_registry_repository_iam_member" "image_publisher" {
   member     = data.google_service_account.image_publisher.member
 }
 
+locals {
+  # Clients need this network tag to reach the database (firewall below).
+  pg_client_tag = "pg-client"
+}
+
 # ---------------------------------------------------------------------------
 # Shared PostgreSQL instance. Apps add their own database and user from
 # their own stacks (live/<app>/), looking the instance up by name.
@@ -124,6 +129,33 @@ resource "google_sql_database_instance" "pg" {
       }
     }
 
+    # Connection and diagnostic logging (trivy GCP-0014/16/20/22/25). With a
+    # password-authenticated app, connection logs are how you'd tell who
+    # logged in. Volume is small at this size, well inside Cloud Logging's
+    # free allotment. Cloud SQL takes these as booleans on PostgreSQL 18
+    # (`gcloud sql flags list --database-version=POSTGRES_18`); none needs a
+    # restart.
+    database_flags {
+      name  = "log_connections"
+      value = "on"
+    }
+    database_flags {
+      name  = "log_disconnections"
+      value = "on"
+    }
+    database_flags {
+      name  = "log_checkpoints"
+      value = "on"
+    }
+    database_flags {
+      name  = "log_lock_waits"
+      value = "on"
+    }
+    database_flags {
+      name  = "log_temp_files"
+      value = "0" # log every temporary file, with its size
+    }
+
     maintenance_window {
       day  = 7 # Sunday
       hour = 9 # UTC, after the backup
@@ -158,7 +190,7 @@ resource "google_compute_firewall" "pg_allow_clients" {
   priority    = 1000
 
   destination_ranges = [module.network.private_services_range]
-  target_tags        = ["pg-client"]
+  target_tags        = [local.pg_client_tag]
 
   allow {
     protocol = "tcp"
