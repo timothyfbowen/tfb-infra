@@ -15,7 +15,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+    - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
       with:
         # Same pin as the workflows (see tofu.yml): unpinned, the action
         # takes the newest mise.
