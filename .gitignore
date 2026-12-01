@@ -21,6 +21,7 @@ crash.*.log
 !bootstrap/terraform.tfvars
 !live/prod/terraform.tfvars
 !live/vintagestory/terraform.tfvars
+!live/tfblog/terraform.tfvars
 
 # Per-machine mise settings
 mise.local.toml

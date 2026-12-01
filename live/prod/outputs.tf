@@ -1,4 +1,5 @@
-# App repos read these via terraform_remote_state.
+# For reference and tooling; app stacks look foundation resources up by name
+# with data sources instead of reading this state.
 output "network_id" {
   value = module.network.network_id
 }

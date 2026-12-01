@@ -1,0 +1,353 @@
+# The Django site (github.com/timothyfbowen/tfblog) on Cloud Run, with its
+# database on the shared pg-prod instance. Everything about the service is
+# defined here except which image it runs: tfblog's CI pushes images and
+# deploys revisions as tfblog-deployer, and never manages infrastructure.
+# Decisions: tfblog's openspec/changes/deploy-to-cloud-run/design.md.
+
+data "google_project" "this" {}
+
+# Foundation resources (live/prod and bootstrap), looked up by name.
+data "google_sql_database_instance" "pg" {
+  name = "pg-prod"
+}
+
+data "google_compute_network" "prod" {
+  name = "vpc-prod"
+}
+
+data "google_compute_subnetwork" "prod" {
+  name   = "sb-prod-${var.region}"
+  region = var.region
+}
+
+data "google_service_account" "deployer" {
+  account_id = "tfblog-deployer"
+}
+
+locals {
+  name = "tfblog"
+
+  # Cloud Run's deterministic URL, https://SERVICE-PROJECT_NUMBER.REGION.run.app
+  # (Google's "Invoke with an HTTPS request" docs), known before the
+  # service exists, so Django's allowed host needs no second apply.
+  host = "${local.name}-${data.google_project.this.number}.${var.region}.run.app"
+
+  # live/prod's firewall lets only this network tag reach pg-prod.
+  pg_client_tag = "pg-client"
+
+  # Google's public placeholder, so the service and job can exist before
+  # the first site image does. CI replaces it on the first deploy.
+  placeholder_image = "us-docker.pkg.dev/cloudrun/container/hello@sha256:3507f639ad4691c681838df21d75ddc440eac855f0c3cb599b733a2fa2073e63"
+
+  # Database settings shared by the service and the migrate job. psycopg
+  # reads the PG* variables (libpq); the private IP needs TLS.
+  pg_env = {
+    PGHOST     = data.google_sql_database_instance.pg.private_ip_address
+    PGPORT     = "5432"
+    PGDATABASE = google_sql_database.this.name
+    PGUSER     = google_sql_user.this.name
+    PGSSLMODE  = "require"
+  }
+
+  secret_env = {
+    DJANGO_SECRET_KEY = google_secret_manager_secret.django_secret_key.secret_id
+    PGPASSWORD        = google_secret_manager_secret.db_password.secret_id
+  }
+}
+
+# ---------------------------------------------------------------------------
+# Container images: the site's own repository, so tfblog's CI can't
+# overwrite other workloads' images (in particular the tags the game server
+# VM runs from the shared `containers` repository).
+# ---------------------------------------------------------------------------
+resource "google_artifact_registry_repository" "this" {
+  repository_id = local.name
+  location      = var.region
+  format        = "DOCKER"
+  description   = "tfblog site images (pushed by tfblog's CI)"
+
+  # Images are tagged with the git commit; a tag never moves.
+  docker_config {
+    immutable_tags = true
+  }
+
+  # Every merge builds and deploys, so the serving image is always among the
+  # newest; older ones expire.
+  cleanup_policy_dry_run = false
+
+  cleanup_policies {
+    id     = "keep-recent"
+    action = "KEEP"
+    most_recent_versions {
+      keep_count = 10
+    }
+  }
+
+  cleanup_policies {
+    id     = "delete-old"
+    action = "DELETE"
+    condition {
+      older_than = "2592000s" # 30 days
+    }
+  }
+}
+
+# ---------------------------------------------------------------------------
+# Database and user on pg-prod
+# ---------------------------------------------------------------------------
+resource "google_sql_database" "this" {
+  name     = local.name
+  instance = data.google_sql_database_instance.pg.name
+
+  # The site's data: can't be rebuilt from code.
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+# Generated at apply time and never stored in state or the saved plan:
+# write-only attributes take ephemeral values. Checked with OpenTofu 1.13
+# (tfblog task 1.2).
+ephemeral "random_password" "db" {
+  length  = 32
+  special = false # avoids quoting and URL-escaping trouble
+}
+
+ephemeral "random_password" "django_secret_key" {
+  length  = 64
+  special = false
+}
+
+# A built-in (password) user, as in Google's Django on Cloud Run guide.
+resource "google_sql_user" "this" {
+  name                = local.name
+  instance            = data.google_sql_database_instance.pg.name
+  password_wo         = ephemeral.random_password.db.result
+  password_wo_version = var.db_password_version
+}
+
+# ---------------------------------------------------------------------------
+# Secrets: the values exist only in Secret Manager and the running container
+# ---------------------------------------------------------------------------
+resource "google_secret_manager_secret" "db_password" {
+  secret_id = "${local.name}-db-password"
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "db_password" {
+  secret                 = google_secret_manager_secret.db_password.id
+  secret_data_wo         = ephemeral.random_password.db.result
+  secret_data_wo_version = var.db_password_version
+}
+
+resource "google_secret_manager_secret" "django_secret_key" {
+  secret_id = "${local.name}-django-secret-key"
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "django_secret_key" {
+  secret                 = google_secret_manager_secret.django_secret_key.id
+  secret_data_wo         = ephemeral.random_password.django_secret_key.result
+  secret_data_wo_version = var.django_secret_key_version
+}
+
+# ---------------------------------------------------------------------------
+# Runtime identity: reads its two secrets, nothing else. No Cloud SQL role:
+# it connects straight to the private IP over TCP with a password, which
+# doesn't go through Cloud SQL's IAM-checked connector.
+# ---------------------------------------------------------------------------
+resource "google_service_account" "run" {
+  account_id   = "${local.name}-run"
+  display_name = "tfblog Cloud Run runtime"
+}
+
+resource "google_secret_manager_secret_iam_member" "run" {
+  for_each = {
+    db_password       = google_secret_manager_secret.db_password.id
+    django_secret_key = google_secret_manager_secret.django_secret_key.id
+  }
+
+  secret_id = each.value
+  role      = "roles/secretmanager.secretAccessor"
+  member    = google_service_account.run.member
+}
+
+# ---------------------------------------------------------------------------
+# The site
+# ---------------------------------------------------------------------------
+resource "google_cloud_run_v2_service" "this" {
+  name     = local.name
+  location = var.region
+  ingress  = "INGRESS_TRAFFIC_ALL"
+
+  # Public without an allUsers binding (which domain-restricted sharing
+  # blocks): Google's recommended way to make a service public. Only tofu
+  # can change this; the deployer's run.developer role can't.
+  invoker_iam_disabled = true
+
+  # Disposable: the data lives in pg-prod.
+  deletion_protection = false
+
+  template {
+    service_account = google_service_account.run.email
+
+    scaling {
+      min_instance_count = 0
+      max_instance_count = var.max_instances
+    }
+
+    # Direct VPC egress (no connector), so the service can reach pg-prod's
+    # private IP; the network tag is what live/prod's firewall allows.
+    # Only private ranges go through the VPC; everything else goes direct.
+    vpc_access {
+      egress = "PRIVATE_RANGES_ONLY"
+      network_interfaces {
+        network    = data.google_compute_network.prod.id
+        subnetwork = data.google_compute_subnetwork.prod.id
+        tags       = [local.pg_client_tag]
+      }
+    }
+
+    containers {
+      image = local.placeholder_image
+
+      env {
+        name  = "DJANGO_ALLOWED_HOSTS"
+        value = local.host
+      }
+
+      dynamic "env" {
+        for_each = local.pg_env
+        content {
+          name  = env.key
+          value = env.value
+        }
+      }
+
+      dynamic "env" {
+        for_each = local.secret_env
+        content {
+          name = env.key
+          value_source {
+            secret_key_ref {
+              secret  = env.value
+              version = "latest" # resolved when an instance starts
+            }
+          }
+        }
+      }
+    }
+  }
+
+  # tfblog's CI owns the image; deploys shouldn't show as drift here.
+  lifecycle {
+    ignore_changes = [
+      template[0].containers[0].image,
+      client,
+      client_version,
+    ]
+  }
+
+  depends_on = [google_secret_manager_secret_iam_member.run]
+}
+
+# Migrations run as a job before each new revision (design decision 6):
+# single container, one task, no retries.
+resource "google_cloud_run_v2_job" "migrate" {
+  name                = "${local.name}-migrate"
+  location            = var.region
+  deletion_protection = false
+
+  template {
+    task_count = 1
+
+    template {
+      service_account = google_service_account.run.email
+      max_retries     = 0
+      timeout         = "600s"
+
+      vpc_access {
+        egress = "PRIVATE_RANGES_ONLY"
+        network_interfaces {
+          network    = data.google_compute_network.prod.id
+          subnetwork = data.google_compute_subnetwork.prod.id
+          tags       = [local.pg_client_tag]
+        }
+      }
+
+      containers {
+        image   = local.placeholder_image
+        command = ["python", "manage.py", "migrate", "--noinput"]
+
+        dynamic "env" {
+          for_each = local.pg_env
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+
+        dynamic "env" {
+          for_each = local.secret_env
+          content {
+            name = env.key
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  lifecycle {
+    ignore_changes = [
+      template[0].template[0].containers[0].image,
+      client,
+      client_version,
+    ]
+  }
+
+  depends_on = [google_secret_manager_secret_iam_member.run]
+}
+
+# ---------------------------------------------------------------------------
+# tfblog-deployer (created in bootstrap): push images, run the migrate job,
+# deploy revisions. It can't create resources, change IAM, read secrets or
+# reach the database.
+# ---------------------------------------------------------------------------
+resource "google_artifact_registry_repository_iam_member" "deployer" {
+  location   = google_artifact_registry_repository.this.location
+  repository = google_artifact_registry_repository.this.name
+  role       = "roles/artifactregistry.writer"
+  member     = data.google_service_account.deployer.member
+}
+
+resource "google_cloud_run_v2_service_iam_member" "deployer" {
+  location = google_cloud_run_v2_service.this.location
+  name     = google_cloud_run_v2_service.this.name
+  role     = "roles/run.developer"
+  member   = data.google_service_account.deployer.member
+}
+
+resource "google_cloud_run_v2_job_iam_member" "deployer" {
+  location = google_cloud_run_v2_job.migrate.location
+  name     = google_cloud_run_v2_job.migrate.name
+  role     = "roles/run.developer"
+  member   = data.google_service_account.deployer.member
+}
+
+# Deploying a revision or job that runs as tfblog-run needs actAs on it;
+# run.developer doesn't include that.
+resource "google_service_account_iam_member" "deployer_act_as_run" {
+  service_account_id = google_service_account.run.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = data.google_service_account.deployer.member
+}

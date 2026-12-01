@@ -1,0 +1,26 @@
+# What tfblog's CI needs (stored there as repo variables; identifiers only).
+output "service_url" {
+  description = "Deterministic URL; also DJANGO_ALLOWED_HOSTS."
+  value       = "https://${local.host}"
+}
+
+output "service_name" {
+  value = google_cloud_run_v2_service.this.name
+}
+
+output "migrate_job_name" {
+  value = google_cloud_run_v2_job.migrate.name
+}
+
+output "image_repository" {
+  description = "Push site images here, tagged with the git commit."
+  value       = "${google_artifact_registry_repository.this.location}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.this.repository_id}/${local.name}"
+}
+
+output "runtime_service_account" {
+  value = google_service_account.run.email
+}
+
+output "deployer_service_account" {
+  value = data.google_service_account.deployer.email
+}

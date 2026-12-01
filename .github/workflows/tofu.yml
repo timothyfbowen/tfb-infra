@@ -72,3 +72,16 @@ jobs:
       id-token: write # OIDC token for workload identity federation
       pull-requests: write # plan comment
       issues: write # drift issue
+
+  tfblog:
+    needs: check
+    if: ${{ !cancelled() && needs.check.result != 'failure' }}
+    uses: ./.github/workflows/tofu-stack.yml
+    with:
+      workdir: live/tfblog
+      name: tfblog
+    permissions:
+      contents: read
+      id-token: write # OIDC token for workload identity federation
+      pull-requests: write # plan comment
+      issues: write # drift issue

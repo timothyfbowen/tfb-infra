@@ -40,7 +40,8 @@ an acceptable risk at this price. Revisit if traffic or importance grows.
 There's no public IP, so a client has to be inside `vpc-prod` and carry the
 `pg-client` network tag.
 
-- **Cloud Run** (Google's documented method for a private-IP instance):
+- **Cloud Run** (Google's documented method for a private-IP instance; see
+  `live/tfblog`):
   Direct VPC egress into `sb-prod-us-central1`, network tag `pg-client`,
   and connect over TCP to the instance's private IP on port 5432 with
   `sslmode=require`. The `/cloudsql` Unix socket is documented for the

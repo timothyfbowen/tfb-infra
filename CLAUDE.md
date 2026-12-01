@@ -30,12 +30,12 @@ everything as if a hiring manager will read it. Start with `README.md` and
 - `live/prod/`: the foundation (network, DNS zone, buckets, Artifact
   Registry, the shared Cloud SQL instance `pg-prod`), composed from `modules/`.
 - `live/<stack>/`: workloads on top of the foundation (e.g.
-  `live/vintagestory/`). Each is its own root module with its own state
-  prefix and looks up foundation resources by name with data sources. Add
-  each new stack to `mise.toml` (`validate`), `.gitignore` (tfvars
-  allowlist), `.github/workflows/tofu.yml` (one job calling
-  `tofu-stack.yml`) and the `protect-main` ruleset's required checks
-  (`<stack> / plan-pr`).
+  `live/vintagestory/`, `live/tfblog/`). Each is its own root module with
+  its own state prefix and looks up foundation resources by name with data
+  sources. Add each new stack to `mise.toml` (`validate`), `.gitignore`
+  (tfvars allowlist), `.github/workflows/tofu.yml` (one job calling
+  `tofu-stack.yml`) and, once that job is on `main`, the `protect-main`
+  ruleset's required checks (`<stack> / plan-pr`).
 - `docker/<image>/`: container images, built by their own workflow.
 - `docs/<topic>/`: anything longer than a README section. The root README
   stays an overview.
@@ -88,17 +88,24 @@ everything as if a hiring manager will read it. Start with `README.md` and
   The wrong key failed silently: stops still worked, but waited the full
   10-minute window.
 - The `protect-main` ruleset requires status checks by exact job name
-  (currently `check`, `prod / plan-pr`, `vintagestory / plan-pr`). Renaming,
-  adding or moving a CI job into a reusable workflow changes the name; a
-  required name that never reports shows as "Expected" and blocks every PR.
-  Update the ruleset in the same change.
+  (currently `check`, `prod / plan-pr`, `vintagestory / plan-pr`,
+  `tfblog / plan-pr`). Renaming, adding or moving a CI job into a reusable
+  workflow changes the name; a required name that never reports shows as
+  "Expected" and blocks every PR. Require a new check only after its job is
+  on `main`: requiring it while it exists only on the PR's branch blocks
+  every other open PR (it did, #20). Remove a check from the ruleset before
+  merging the change that removes or renames its job.
 - `tflint --init` in CI needs `GITHUB_TOKEN`, or it hits API rate limits.
-- mise itself is pinned wherever `mise-action` runs: both workflows and the
-  `tofu-init` composite action (`version:`).
-  Unpinned, the action takes the newest mise: 2026.11.16 couldn't install
-  tflint from scratch ("no checksum entry found"). The mise cache hid it
-  until a `mise.toml` change caused a fresh install. Test a mise bump with a
-  fresh install, e.g. in a `debian` container.
+- mise itself is pinned wherever `mise-action` runs (both workflows and the
+  `tofu-init` composite action, `version:`), but a pin doesn't freeze tool
+  installs: mise fetches tool metadata at install time (from
+  `mise-versions.jdx.dev` and GitHub). On 2026-12-01 a fresh install of
+  tflint 0.64.0 failed in CI ("no checksum entry found") with mise 2026.11.16
+  and with 2026.10.17, while working in a local container; Renovate's
+  update (mise 2026.12.0, tflint 0.66.0, mise-action v5.4.0) fixed it. The
+  mise cache hides such breakage until `mise.toml` or the mise version
+  changes. Fix forward with Renovate's tooling update rather than pinning
+  back.
 - Artifact Registry's cleanup policy (`live/prod`) deletes old images. Any
   image a workload depends on long-term needs a `KEEP` rule. For the game
   server that's `played-*` (the VM tags its build when a player connects);
