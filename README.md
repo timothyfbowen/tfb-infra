@@ -95,9 +95,9 @@ can always be repaired from a laptop with admin credentials.
   handful at most.
 - Cloud DNS zone: ~$0.20/month. Buckets are in `us-central1`, a Cloud Storage
   always-free region.
-- Nothing is public: buckets enforce public access prevention, so images are
-  served through the app (and later a CDN). Domain-restricted sharing (no
-  `allUsers` grants anywhere) is in dry run; see docs/org-policies/.
+- Nothing is public: buckets enforce public access prevention, and
+  domain-restricted sharing blocks `allUsers` grants anywhere in the project
+  (docs/org-policies/). Images are served through the app (and later a CDN).
 - `bootstrap/` creates a $25/month budget alert.
 
 ## First-time setup

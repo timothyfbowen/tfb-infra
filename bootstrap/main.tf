@@ -83,18 +83,16 @@ resource "google_org_policy_policy" "sql_restrict_public_ip" {
 # workload identity pools), so nothing can be granted to allUsers or an
 # outside account.
 #
-# Dry run only, for now. The constraint checks every member of a policy
-# whenever that policy changes, and the buckets carry members Cloud Storage
-# adds itself (projectOwner:, projectEditor:, projectViewer:) that Google's
-# docs don't place in the organization's principal set. If they aren't,
-# enforcing would block every later IAM change on those buckets. Dry run
-# logs would-be denials without blocking; enforce once the logs are clean
-# (docs/org-policies/).
+# Enforced after a dry run and a deliberate test (2026-12-01): an outside
+# principal was denied, while the buckets' Cloud Storage convenience members
+# (projectOwner: etc.) and the project's Google-managed accounts were not.
+# To admit a principal outside the organization, add it to
+# allowedMemberSubjects. Test, results and rollback: docs/org-policies/.
 resource "google_org_policy_policy" "allowed_policy_members" {
   name   = "projects/${var.project_id}/policies/iam.managed.allowedPolicyMembers"
   parent = "projects/${var.project_id}"
 
-  dry_run_spec {
+  spec {
     rules {
       enforce = "TRUE"
       parameters = jsonencode({
