@@ -52,8 +52,12 @@ locally) don't work from a laptop.
 
 Setting a policy needs Organization Policy Administrator
 (`roles/orgpolicy.policyAdmin`), which is granted on the organization to the
-`gcp-admins` group. Project Owner doesn't include it, so `tofu-apply` (CI)
-can't loosen these policies, and `bootstrap/` is only applied locally.
+`gcp-admins` group. Project Owner doesn't include `orgpolicy.policy.set`
+(`gcloud iam roles describe roles/owner`), and the admin role can't be
+granted on a project, only on the organization (`gcloud iam
+list-grantable-roles` on the project lists only `orgpolicy.policyViewer`).
+So `tofu-apply` (CI) can't loosen these policies or grant itself the
+right to, and `bootstrap/` is only applied locally. Checked 2026-11-30.
 
 ## Checking what's in effect
 
@@ -113,9 +117,12 @@ The test (creates and deletes a scratch bucket; costs nothing measurable):
    principal set, and every bucket would be affected.
 3. **Project policy.** Its uncertain members are Google-managed accounts
    (`…@cloudservices.gserviceaccount.com`, service agents, the default
-   Compute service account). The first project-level grant after this
-   policy is applied (e.g. `live/tfblog`'s `cloudsql.client`) is the test;
-   check the log after it.
+   Compute service account). Any write to the project's IAM policy tests
+   them. Either use the first real project-level grant (expected:
+   `cloudsql.client` for the site's runtime account in `live/tfblog`, which
+   doesn't exist yet), or add and then remove a harmless binding now, such
+   as `roles/browser` for `tofu-plan`. Check the log after it. Don't enforce
+   until this step has actually run.
 4. Delete the scratch bucket.
 
 Then:

@@ -90,6 +90,9 @@ can always be repaired from a laptop with admin credentials.
 
 - Network, private services access, IAM and workload identity are free. Cloud
   NAT is off by default (`enable_nat`); Cloud Run doesn't need it.
+- Org policies: believed to be free (an estimate: Google's org policy docs
+  don't mention pricing). Dry-run denials are audit log entries, a
+  handful at most.
 - Cloud DNS zone: ~$0.20/month. Buckets are in `us-central1`, a Cloud Storage
   always-free region.
 - Nothing is public: buckets enforce public access prevention, so images are
@@ -127,6 +130,10 @@ the same thing CI runs.
    tofu init
    tofu apply -var project_id=<id> -var billing_account=<billing-id>
    ```
+   The org policies need Organization Policy Administrator
+   (`roles/orgpolicy.policyAdmin`) on the organization. On a brand-new
+   project the Org Policy API is enabled in the same apply and may not be
+   ready yet; if the policies fail with `SERVICE_DISABLED`, rerun the apply.
 2. **Move bootstrap state into the bucket it just created.** The `backend "gcs"`
    block in `bootstrap/versions.tf` is already present, so for a brand-new
    project comment it out for step 1, then restore it and run

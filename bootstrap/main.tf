@@ -104,6 +104,15 @@ resource "google_org_policy_policy" "allowed_policy_members" {
     }
   }
 
+  lifecycle {
+    # org_id is empty for a project under a folder, which would leave an
+    # allow list matching nobody.
+    precondition {
+      condition     = data.google_project.this.org_id != ""
+      error_message = "The project has no org_id (is it under a folder?); set the organization ID explicitly."
+    }
+  }
+
   depends_on = [google_project_service.this]
 }
 

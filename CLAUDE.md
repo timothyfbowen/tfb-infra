@@ -26,7 +26,7 @@ everything as if a hiring manager will read it. Start with `README.md` and
 ## Layout and boundaries
 
 - `bootstrap/`: APIs, state bucket, CI identities (workload identity
-  federation), budget.
+  federation), org policies on the project, budget.
 - `live/prod/`: the foundation (network, DNS zone, buckets, Artifact
   Registry), composed from `modules/`.
 - `live/<stack>/`: workloads on top of the foundation (e.g.
@@ -131,7 +131,8 @@ everything as if a hiring manager will read it. Start with `README.md` and
   <constraint> --effective --project=tfb-prod-96a8`, not from docs.
 - `iam.managed.allowedPolicyMembers` checks every member of a policy on each
   change, so one disallowed member blocks all later edits to that policy.
-  It's in dry run until the policy audit log shows no denials.
+  It stays in dry run until the deliberate test in docs/org-policies/
+  passes; an empty audit log proves nothing.
 
 ## Keeping this file current
 
