@@ -30,7 +30,7 @@ everything as if a hiring manager will read it. Start with `README.md` and
 - `live/prod/`: the foundation (network, DNS zone, buckets, Artifact
   Registry, the shared Cloud SQL instance `pg-prod`), composed from `modules/`.
 - `live/<stack>/`: workloads on top of the foundation (e.g.
-  `live/vintagestory/`). Each is its own root module with its own state
+  `live/vintagestory/`, `live/tfblog/`). Each is its own root module with its own state
   prefix and looks up foundation resources by name with data sources. Add
   each new stack to `mise.toml` (`validate`), `.gitignore` (tfvars
   allowlist), `.github/workflows/tofu.yml` (one job calling
@@ -88,7 +88,8 @@ everything as if a hiring manager will read it. Start with `README.md` and
   The wrong key failed silently: stops still worked, but waited the full
   10-minute window.
 - The `protect-main` ruleset requires status checks by exact job name
-  (currently `check`, `prod / plan-pr`, `vintagestory / plan-pr`). Renaming,
+  (currently `check`, `prod / plan-pr`, `vintagestory / plan-pr`,
+  `tfblog / plan-pr`). Renaming,
   adding or moving a CI job into a reusable workflow changes the name; a
   required name that never reports shows as "Expected" and blocks every PR.
   Update the ruleset in the same change.

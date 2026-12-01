@@ -11,7 +11,7 @@ of `cloudsqlsuperuser`, and PostgreSQL lets every user connect to every
 database by default, so one app's credentials could read another's data.
 
 **Today:** no app uses the instance yet. tfblog is the first, with its own
-database and user in a planned `live/tfblog` stack.
+database and user in `live/tfblog`.
 
 **Required before a second app joins:** give each app a non-superuser role
 that owns only its database, and `REVOKE CONNECT ON DATABASE ... FROM
