@@ -129,10 +129,14 @@ everything as if a hiring manager will read it. Start with `README.md` and
   `allUsers`. Org policies live in `bootstrap/` on the project
   (docs/org-policies/). Check claims with `gcloud org-policies describe
   <constraint> --effective --project=tfb-prod-96a8`, not from docs.
-- `iam.managed.allowedPolicyMembers` checks every member of a policy on each
-  change, so one disallowed member blocks all later edits to that policy.
-  It stays in dry run until the deliberate test in docs/org-policies/
-  passes; an empty audit log proves nothing.
+- Domain-restricted sharing (`iam.managed.allowedPolicyMembers`) is
+  enforced: granting anything to `allUsers` or a principal outside the
+  organization fails with a policy violation. Cloud Run public access uses
+  `invoker_iam_disabled` instead. For a deliberate outside grant, add the
+  principal to `allowedMemberSubjects` in `bootstrap/`.
+- Dry-run org policies only evaluate policies written while they're on, so
+  an empty audit log proves nothing; test with a positive control
+  (docs/org-policies/).
 
 ## Keeping this file current
 
