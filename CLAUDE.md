@@ -28,7 +28,7 @@ everything as if a hiring manager will read it. Start with `README.md` and
 - `bootstrap/`: APIs, state bucket, CI identities (workload identity
   federation), org policies on the project, budget.
 - `live/prod/`: the foundation (network, DNS zone, buckets, Artifact
-  Registry), composed from `modules/`.
+  Registry, the shared Cloud SQL instance `pg-prod`), composed from `modules/`.
 - `live/<stack>/`: workloads on top of the foundation (e.g.
   `live/vintagestory/`). Each is its own root module with its own state
   prefix and looks up foundation resources by name with data sources. Add
@@ -57,8 +57,9 @@ everything as if a hiring manager will read it. Start with `README.md` and
 - **Comments explain why**, not what: the constraint, the trade-off, the
   thing that would surprise a reader. Match the density of the surrounding
   code.
-- **Protect state that can't be rebuilt** (the state bucket, the world disk)
-  with `prevent_destroy` and backups. Everything else should be disposable.
+- **Protect state that can't be rebuilt** (the state bucket, the world disk,
+  the `pg-prod` database) with `prevent_destroy` and backups. Everything
+  else should be disposable.
 - **Cost matters.** This is a personal project with a $25/month budget alert.
   Say what a new resource costs, prefer things that are free when idle, and
   call out anything that bills while stopped.
