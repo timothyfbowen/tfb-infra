@@ -34,3 +34,21 @@ output "media_resizer_service_account" {
 output "container_registry" {
   value = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.containers.repository_id}"
 }
+
+output "pg_instance_name" {
+  description = "Shared PostgreSQL instance; app stacks look it up by this name."
+  value       = google_sql_database_instance.pg.name
+}
+
+output "pg_connection_name" {
+  value = google_sql_database_instance.pg.connection_name
+}
+
+output "pg_private_ip" {
+  value = google_sql_database_instance.pg.private_ip_address
+}
+
+output "pg_client_network_tag" {
+  description = "Network tag a client (Cloud Run revision, VM) needs to reach the database."
+  value       = "pg-client"
+}

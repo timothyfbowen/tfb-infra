@@ -75,3 +75,108 @@ resource "google_artifact_registry_repository_iam_member" "image_publisher" {
   role       = "roles/artifactregistry.writer"
   member     = data.google_service_account.image_publisher.member
 }
+
+# ---------------------------------------------------------------------------
+# Shared PostgreSQL instance. Apps add their own database and user from
+# their own stacks (live/<app>/), looking the instance up by name.
+# ---------------------------------------------------------------------------
+# db-f1-micro is shared-core: about $7.70/month list price in us-central1
+# ($0.0105/h, Cloud Billing Catalog, 2026-12-01). Google excludes it from
+# the Cloud SQL SLA and calls it for test and development; the smallest
+# dedicated-core tier is about $49/month, twice the project budget, so this
+# is a deliberate trade for a personal site. It allows about 25 connections
+# (Cloud SQL sets max_connections from memory). Bills while idle.
+resource "google_sql_database_instance" "pg" {
+  name             = "pg-prod"
+  region           = var.region
+  database_version = "POSTGRES_18"
+
+  settings {
+    # "Enterprise" is Cloud SQL's standard (cheaper) edition, not a license:
+    # PostgreSQL has no license fee. PostgreSQL 16+ defaults to the premium
+    # Enterprise Plus, which has no shared-core tiers, so this is explicit.
+    edition           = "ENTERPRISE"
+    tier              = "db-f1-micro"
+    availability_type = "ZONAL"
+
+    disk_type       = "PD_SSD"
+    disk_size       = 10
+    disk_autoresize = true
+    # Storage can grow but never shrink; cap it so a runaway table can't
+    # quietly raise the bill ($0.17/GiB-month).
+    disk_autoresize_limit = 30
+
+    # Private IP only, in vpc-prod (enforced anyway by the project's
+    # sql.managed.restrictPublicIp org policy). Clients connect over TCP and
+    # must use TLS; the firewall rules below decide which ones can reach it.
+    ip_configuration {
+      ipv4_enabled    = false
+      private_network = module.network.network_id
+      ssl_mode        = "ENCRYPTED_ONLY"
+    }
+
+    backup_configuration {
+      enabled    = true
+      start_time = "08:00" # UTC: 2-3 am in US Central
+      backup_retention_settings {
+        retained_backups = 7
+        retention_unit   = "COUNT"
+      }
+    }
+
+    maintenance_window {
+      day  = 7 # Sunday
+      hour = 9 # UTC, after the backup
+    }
+
+    deletion_protection_enabled = true
+    # Keep automated backups (for their retention period) even if the
+    # instance itself is deleted.
+    retain_backups_on_delete = true
+  }
+
+  # The database can't be rebuilt from code: protect it in the API, in
+  # OpenTofu, and in the plan.
+  deletion_protection = true
+  lifecycle {
+    prevent_destroy = true
+  }
+
+  depends_on = [module.network]
+}
+
+# Only clients tagged pg-client can reach the database. Everything else in
+# vpc-prod (the game server VM, for one) is denied, so a leaked password
+# alone isn't enough. 5432 is PostgreSQL; 3307 is the Cloud SQL Auth Proxy
+# port, used by the access VM. Cloud Run applies network tags to Direct VPC
+# egress traffic.
+resource "google_compute_firewall" "pg_allow_clients" {
+  name        = "allow-pg-clients-egress"
+  network     = module.network.network_id
+  description = "Egress to Cloud SQL private IPs from tagged clients only"
+  direction   = "EGRESS"
+  priority    = 1000
+
+  destination_ranges = [module.network.private_services_range]
+  target_tags        = ["pg-client"]
+
+  allow {
+    protocol = "tcp"
+    ports    = ["5432", "3307"]
+  }
+}
+
+resource "google_compute_firewall" "pg_deny_others" {
+  name        = "deny-pg-others-egress"
+  network     = module.network.network_id
+  description = "Egress to Cloud SQL private IPs from anything not tagged pg-client"
+  direction   = "EGRESS"
+  priority    = 1100
+
+  destination_ranges = [module.network.private_services_range]
+
+  deny {
+    protocol = "tcp"
+    ports    = ["5432", "3307"]
+  }
+}
