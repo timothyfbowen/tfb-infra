@@ -22,23 +22,22 @@ world on the server.
 
 ## Installing
 
-**Usually automatic:** when you join a server whose mods you don't have,
-the game offers to download them from the ModDB. Accept, let it restart,
-and join again. (Not yet confirmed with this server: if the first player to
-join sees it work, delete this note.)
+**Install them by hand.** When you join without the mods, the game offers
+to download them, but with this server that crashed the game for the first
+player, so don't rely on it.
 
-**By hand**, if the automatic download doesn't work:
-
-1. Download the exact version from the links above (the *Files* tab on
-   each mod page lists older versions).
+1. Get the mods: ask the server admin for the bundle
+   (`vintagestory-client-mods.zip`, every file below, exact versions) and
+   unzip it. Or download each exact version from the links above (the
+   *Files* tab on each mod page lists older versions).
 2. Put the `.zip` file, unopened, into your game's `Mods` folder:
    - Windows: `%appdata%\VintagestoryData\Mods`
    - macOS: `~/Library/Application Support/VintagestoryData/Mods`
    - Linux: `~/.config/VintagestoryData/Mods`
 
    The game's *Mod Manager* screen has a button that opens this folder.
-3. Remove any other version of the same mod from that folder, then start
-   the game and join.
+3. Remove any other version of the same mod from that folder, and anything
+   a failed automatic download left behind, then start the game and join.
 
 When the server's mods change, this page changes with them.
 
@@ -47,5 +46,11 @@ When the server's mods change, this page changes with them.
 A mod belongs here when its `modinfo.json` doesn't set
 `"requiredOnClient": false` (the game's default is `true`).
 `docker/vintagestory/moddb-release.sh` shows this when adding a mod. Keep
-this table in the same PR as any change to the Dockerfile's mods stage. The
+this table in the same PR as any change to the Dockerfile's mods stage.
+
+Build the players' bundle with `docker/vintagestory/client-mods-bundle.sh
+[output.zip]`: it downloads every mod pinned in the Dockerfile, checks each
+against its SHA-256, leaves out server-only mods, and adds install steps.
+Rebuild and resend it after every mod change. Share it privately; it
+redistributes other people's mods. The
 full mod list is in [README.md](README.md#mods).

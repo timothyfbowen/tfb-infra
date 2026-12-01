@@ -163,5 +163,8 @@ play style preset, which sets `polarEquatorDistance` 100000,
 `propickNodeSearchRadius` 6, `daysPerMonth` 9, `temporalGearRespawnUses` 20
 and `temporalStormSleeping` 0 among others. Our values override the preset
 (checked in a running world, and by the smoke test); everything else is the
-preset or the game's default. The seed is
-random; record it here once the world exists.
+preset or the game's default.
+
+**Current world:** created 2026-11-29 with build `1.22.7-b7a9d40`, seed
+**1401101772** (random; read with `/info seed`). Same seed, settings and
+worldgen mods regenerate the same terrain, not what's been built.
