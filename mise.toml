@@ -1,8 +1,8 @@
 # Pinned tool versions, shared by local dev and CI. Run `mise install`.
 [tools]
-opentofu = "1.13.2"
-tflint = "0.64.0"
-trivy = "0.76.1"
+opentofu = "1.13.11"
+tflint = "0.66.0"
+trivy = "0.77.0"
 
 # Per-machine settings (e.g. which gcloud configuration to use) go in
 # mise.local.toml, which is gitignored so they don't leak into CI. See README.
