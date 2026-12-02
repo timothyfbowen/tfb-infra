@@ -24,6 +24,10 @@ data "google_service_account" "deployer" {
   account_id = "tfblog-deployer"
 }
 
+data "google_dns_managed_zone" "domain" {
+  name = "timothyfbowen-com"
+}
+
 locals {
   name = "tfblog"
 
@@ -31,6 +35,13 @@ locals {
   # (Google's "Invoke with an HTTPS request" docs), known before the
   # service exists, so Django's allowed host needs no second apply.
   host = "${local.name}-${data.google_project.this.number}.${var.region}.run.app"
+
+  # The site's own names, both mapped to the service (domain mappings below).
+  domain = trimsuffix(data.google_dns_managed_zone.domain.dns_name, ".")
+  site_hosts = {
+    apex = local.domain
+    www  = "www.${local.domain}"
+  }
 
   # live/prod's firewall lets only this network tag reach pg-prod.
   pg_client_tag = "pg-client"
@@ -45,8 +56,12 @@ locals {
   # without it even though migrations serve no requests. The PG* settings
   # have localhost defaults in tfblog's settings (PGSSLMODE is read by libpq
   # when connecting), so a missing one fails at connect time instead.
+  #
+  # The run.app host stays first: tfblog's deploy job smoke-tests the first
+  # allowed host, and it's the one that works before the domain's
+  # certificates do.
   shared_env = {
-    DJANGO_ALLOWED_HOSTS = local.host
+    DJANGO_ALLOWED_HOSTS = join(",", [local.host, local.site_hosts.apex, local.site_hosts.www])
     PGHOST               = data.google_sql_database_instance.pg.private_ip_address
     PGPORT               = "5432"
     PGDATABASE           = google_sql_database.this.name
@@ -316,6 +331,65 @@ resource "google_cloud_run_v2_job" "migrate" {
   }
 
   depends_on = [google_secret_manager_secret_iam_member.run]
+}
+
+# ---------------------------------------------------------------------------
+# The domain: timothyfbowen.com and www, served by Cloud Run domain mappings
+# with Google-managed certificates (tfblog's serve-on-custom-domain design,
+# decisions 1 and 5). Free, unlike a load balancer, but Google calls domain
+# mappings preview and "not recommended for production services"
+# (docs.cloud.google.com/run/docs/mapping-custom-domains): accepted for a
+# personal site. Creating one requires the caller (tofu-apply) to be a
+# verified owner of the domain in Search Console.
+# ---------------------------------------------------------------------------
+resource "google_cloud_run_domain_mapping" "this" {
+  for_each = local.site_hosts
+
+  name     = each.value
+  location = google_cloud_run_v2_service.this.location
+
+  metadata {
+    namespace = var.project_id
+  }
+
+  spec {
+    route_name       = google_cloud_run_v2_service.this.name
+    certificate_mode = "AUTOMATIC"
+  }
+}
+
+locals {
+  # The records each mapping asks for (status.resource_records): A and AAAA
+  # for the apex, a CNAME to ghs.googlehosted.com for www. The keys are
+  # fixed here because the values are only known after the mapping exists.
+  site_records = {
+    apex_a    = { mapping = "apex", type = "A" }
+    apex_aaaa = { mapping = "apex", type = "AAAA" }
+    www_cname = { mapping = "www", type = "CNAME" }
+  }
+}
+
+# In live/prod's zone, next to the mappings that define them.
+resource "google_dns_record_set" "site" {
+  for_each = local.site_records
+
+  managed_zone = data.google_dns_managed_zone.domain.name
+  name         = "${local.site_hosts[each.value.mapping]}."
+  type         = each.value.type
+  ttl          = 300 # short while the mappings settle; raise once stable
+  # Cloud DNS wants fully qualified names; the API may omit the dot.
+  rrdatas = [
+    for r in google_cloud_run_domain_mapping.this[each.value.mapping].status[0].resource_records :
+    each.value.type == "CNAME" ? "${trimsuffix(r.rrdata, ".")}." : r.rrdata
+    if r.type == each.value.type
+  ]
+
+  lifecycle {
+    precondition {
+      condition     = length([for r in google_cloud_run_domain_mapping.this[each.value.mapping].status[0].resource_records : r if r.type == each.value.type]) > 0
+      error_message = "The ${each.value.mapping} domain mapping asked for no ${each.value.type} records; check its status.resource_records."
+    }
+  }
 }
 
 # ---------------------------------------------------------------------------

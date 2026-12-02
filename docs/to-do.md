@@ -108,3 +108,20 @@ gcloud compute instances stop pg-access --zone=us-central1-a
 ```
 
 Names and the zone are placeholders until it's built.
+
+## DNS follow-ups after the move to Cloud DNS
+
+Status: not started (2026-12-02). The domain's nameservers moved to Cloud
+DNS on 2026-12-02.
+
+- [ ] **Raise the site records' TTL.** The apex and `www` records in
+  `live/tfblog` use TTL 300 while the domain mappings settle. Once both
+  certificates have been ready for a week, raise them to 3600.
+- [ ] **Turn on DNSSEC at the registrar.** The `timothyfbowen-com` zone is
+  signed (`live/prod`), but the `.com` registry has no DS record for the
+  domain (`dig DS timothyfbowen.com @a.gtld-servers.net +norec`), so
+  resolvers don't validate it. Get the DS record from
+  `gcloud dns dns-keys list --zone=timothyfbowen-com` (key-signing key) and
+  add it at GoDaddy, then check with `dig +dnssec` and a DNSSEC analyzer.
+  `play`'s DS record in the parent zone only takes effect once this
+  chain exists.

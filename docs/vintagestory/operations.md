@@ -47,9 +47,8 @@ ZONE=$(tofu output -raw zone)
    password. Players install the client mods first
    ([client-mods.md](client-mods.md)).
 
-   The name is updated by the VM on every boot (60-second TTL). `play` is
-   delegated from GoDaddy to Cloud DNS with NS records, while the rest of
-   the domain is still at GoDaddy. If the name ever looks stale, the VM's
+   The name is updated by the VM on every boot (60-second TTL). `play` is its
+   own Cloud DNS zone, delegated from the domain's zone with NS records. If the name ever looks stale, the VM's
    current IP is:
    ```sh
    gcloud compute instances describe "$VM" --zone "$ZONE" \

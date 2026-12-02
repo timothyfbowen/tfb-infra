@@ -1,7 +1,12 @@
 # What tfblog's CI needs (stored there as repo variables; identifiers only).
 output "service_url" {
-  description = "Deterministic URL; also DJANGO_ALLOWED_HOSTS."
+  description = "Deterministic URL; the first DJANGO_ALLOWED_HOSTS entry."
   value       = "https://${local.host}"
+}
+
+output "site_urls" {
+  description = "The domain-mapped addresses (they work once their certificates are issued)."
+  value       = [for h in local.site_hosts : "https://${h}"]
 }
 
 output "service_name" {
