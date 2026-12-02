@@ -1,7 +1,9 @@
 # tfblog on Cloud Run (`live/tfblog`)
 
 The Django site (github.com/timothyfbowen/tfblog) runs on Cloud Run at
-`https://tfblog-401532697648.us-central1.run.app`. This stack defines
+`https://tfblog-401532697648.us-central1.run.app`, and at
+`https://timothyfbowen.com` and `https://www.timothyfbowen.com` through
+domain mappings. This stack defines
 everything about it except which image runs. tfblog's own CI builds images
 and deploys revisions as `tfblog-deployer`; it never manages
 infrastructure. The design and its alternatives are in tfblog's
@@ -17,6 +19,8 @@ infrastructure. The design and its alternatives are in tfblog's
 | Service account `tfblog-run` | The runtime identity. `secretAccessor` on those two secrets only |
 | Cloud Run service `tfblog` | Public through `invoker_iam_disabled` (no `allUsers` grant), 0 to `max_instances` (2), Direct VPC egress into `sb-prod-us-central1` with the `pg-client` tag |
 | Cloud Run job `tfblog-migrate` | `python manage.py migrate --noinput`, one task, no retries, 10-minute timeout, same database settings |
+| Domain mappings `timothyfbowen.com`, `www.timothyfbowen.com` | Route both names to the service, with Google-managed certificates (free; issued 15 minutes to 24 hours after the DNS records resolve). Domain mappings are a preview feature. Creating one needs the caller (`tofu-apply`) to be a verified owner of the domain in Search Console |
+| DNS records in `timothyfbowen-com` | Apex `A` and `AAAA`, `www` `CNAME`, copied from each mapping's `status.resource_records` rather than hard-coded. TTL 300 while they settle |
 
 The service and job start with Google's placeholder image (`hello`, pinned
 by digest). OpenTofu ignores the image afterwards, so deploys don't show
@@ -26,7 +30,7 @@ as drift.
 
 | Variable | Value |
 |---|---|
-| `DJANGO_ALLOWED_HOSTS` | The deterministic `run.app` host, computed from the project number |
+| `DJANGO_ALLOWED_HOSTS` | The deterministic `run.app` host (computed from the project number), then `timothyfbowen.com` and `www.timothyfbowen.com`. The `run.app` host stays first: tfblog's deploy job smoke-tests the first entry |
 | `PGHOST`, `PGPORT` | `pg-prod`'s private IP, 5432 |
 | `PGDATABASE`, `PGUSER` | `tfblog` |
 | `PGSSLMODE` | `require` (the instance only accepts TLS) |
