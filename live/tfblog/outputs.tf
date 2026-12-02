@@ -1,6 +1,6 @@
 # What tfblog's CI needs (stored there as repo variables; identifiers only).
 output "service_url" {
-  description = "Deterministic URL; the first DJANGO_ALLOWED_HOSTS entry."
+  description = "Cloud Run's deterministic URL. tfblog redirects it to the canonical host, except /health/."
   value       = "https://${local.host}"
 }
 
