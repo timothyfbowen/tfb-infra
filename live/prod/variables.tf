@@ -18,7 +18,7 @@ variable "enable_nat" {
 }
 
 variable "dns_records" {
-  description = "Existing records to carry over (Workspace MX/SPF/DKIM/DMARC, verification). See README."
+  description = "Records that exist outside this repo's apps (Workspace mail, verification). See README."
   type = list(object({
     name    = string
     type    = string

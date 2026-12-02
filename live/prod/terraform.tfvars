@@ -2,10 +2,12 @@
 # tfvars (use Secret Manager).
 project_id = "tfb-prod-96a8"
 
-# Copied from GoDaddy, which still serves the domain, so nothing breaks when
-# the nameservers move to Cloud DNS. The apex and www records come later with
-# the Cloud Run domain mappings. play's NS and DS records are in
-# live/vintagestory.
+# Mail and verification records, copied from GoDaddy (which still serves the
+# domain) so they keep working when the nameservers move to Cloud DNS. Not
+# copied: the apex A and www records (they're replaced by the Cloud Run
+# domain mappings' records, in live/tfblog), ftp, GoDaddy's email-product
+# CNAMEs and _domainconnect (unused). play's NS and DS records are in
+# live/vintagestory. The domain has no SPF, DKIM or DMARC records yet.
 dns_records = [
   {
     # Google Workspace mail
@@ -20,7 +22,9 @@ dns_records = [
     ]
   },
   {
-    # Google site verification (Search Console / Workspace)
+    # Google site verification (Search Console). Records are keyed by
+    # name and type, so any other apex TXT value (SPF, say) goes in this
+    # list, not a second entry.
     name    = ""
     type    = "TXT"
     rrdatas = ["\"google-site-verification=TECy_KDsFYeYcmxM3dD3WNhdxqezl0QqFI1ahVbcFlo\""]
