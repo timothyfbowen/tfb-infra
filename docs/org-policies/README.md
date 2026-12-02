@@ -42,11 +42,11 @@ locally) don't work from a laptop.
   access ([connect from outside the VPC](https://docs.cloud.google.com/sql/docs/postgres/connect-to-instance-from-outside-vpc)):
   a small VM in `vpc-prod` runs the Auth Proxy with `--private-ip`, and
   the laptop forwards a port to it through IAP:
-  `gcloud compute ssh VM --tunnel-through-iap --zone=ZONE --ssh-flag="-L 5432:localhost:5432"`.
+  `gcloud compute ssh VM --tunnel-through-iap --zone=ZONE --ssh-flag="-L 15432:localhost:5432"`.
   That needs IAP TCP forwarding and a firewall rule allowing SSH from
-  IAP's range. A VM bills while it runs, so the plan is to create it only
-  when needed, not keep one running. It's set up with the instance
-  (`live/prod`), not here.
+  IAP's range. The VM is planned in `live/prod`, kept stopped except when
+  needed; the design and checklist are in
+  [docs/to-do.md](../to-do.md#on-demand-access-vm-for-pg-prod-psql-dbeaver).
 
 ## Who can change them
 

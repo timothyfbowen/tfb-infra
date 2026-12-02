@@ -41,14 +41,14 @@ through an IAP tunnel.
 | Network tags | `pg-client` (live/prod's firewall lets it reach `pg-prod`), plus one for the IAP SSH rule | Reuse the existing firewall instead of a new path |
 | SSH | Ingress firewall rule allowing TCP 22 from `35.235.240.0/20` only (IAP's TCP forwarding range, [IAP docs](https://docs.cloud.google.com/iap/docs/using-tcp-forwarding)); OS Login on | Same pattern as `live/vintagestory`'s `iap_ssh` rule |
 | Proxy | Cloud SQL Auth Proxy v2, pinned by version and checksum, run with `--private-ip`, listening on `localhost:5432` | Pin everything (CLAUDE.md) |
-| Identity | Its own service account with `roles/cloudsql.client` on the project (the narrowest scope the role allows) | The proxy authenticates to the Admin API as the VM |
+| Identity | Its own service account with `roles/cloudsql.client`, limited to `pg-prod` with an IAM condition on `resource.name` if Cloud SQL supports that (open question below), otherwise on the project | The proxy authenticates to the Admin API as the VM |
 | Lifecycle | Created **stopped** (`desired_status = "TERMINATED"`); `ignore_changes` on `desired_status` so starting it by hand isn't drift that CI undoes | Free while stopped except the disk; small attack surface |
 | Logins | A personal database user, or IAM database authentication through the proxy's `--auto-iam-authn` | Not the app's `tfblog` user, whose password is the app's |
 
 ### To-do (one PR in tfb-infra)
 
 - [ ] Verify the open questions below against Google's docs, and cite them.
-- [ ] Add the service account, its `cloudsql.client` grant, the VM, and the IAP SSH firewall rule to `live/prod`.
+- [ ] Add the service account, its `cloudsql.client` grant (scoped to `pg-prod` if possible), the VM, and the IAP SSH firewall rule to `live/prod`.
 - [ ] Write the startup script: download the pinned proxy, check its SHA-256, run it as a systemd unit with `--private-ip` and the instance's connection name (`live/prod` output `pg_connection_name`).
 - [ ] Decide on human logins: a personal database user, or `--auto-iam-authn` (needs `cloudsql.iam_authentication` on the instance, an IAM user, and `roles/cloudsql.instanceUser`).
 - [ ] `mise run check` and `tofu plan` for `live/prod`; note the cost in the PR.
@@ -62,12 +62,17 @@ Labeled estimates; check before applying.
 
 - **Free tier:** Google gives "1 non-preemptible `e2-micro` VM instance per month" in `us-west1`, `us-central1` or `us-east1`, plus "30 GB-months standard persistent disk"
   ([free tier](https://docs.cloud.google.com/free/docs/free-cloud-features)).
-  The allowance "is by time, not by instance". The game server is in
-  `us-east4`, so it doesn't use this allowance. So the VM should be free,
-  running or stopped.
-- **If the free tier didn't apply:** an `e2-micro` is roughly $6–7/month if
-  left running all month (estimate from memory). Only the disk bills while
-  stopped (cents per month).
+  The allowance "is by time, not by instance". The game server is an
+  `e2-standard-2` in `us-east4`, so it doesn't use this allowance. So the VM
+  is **likely** free, running or stopped, if the billing account is eligible
+  and nothing else uses its allowance (an open question below).
+- **Not covered by that:** network egress beyond the free tier's 1 GB
+  (query results through the tunnel are tiny), and anything else on the
+  billing account using the same allowance.
+- **If the free tier didn't apply** (estimates from memory, check the
+  pricing calculator): about $6–7/month for an `e2-micro` running all
+  month, and about $0.40/month for the 10 GB standard disk, which also
+  bills while the VM is stopped.
 
 ### Open questions (verify before building)
 
@@ -77,7 +82,10 @@ Labeled estimates; check before applying.
   version, and whether the download works through Private Google Access
   with no external IP and no Cloud NAT.
 - Whether the proxy needs `roles/cloudsql.client` with `--private-ip`
-  (Google's docs say the proxy uses the Admin API, which suggests yes).
+  (Google's docs say the proxy uses the Admin API, which suggests yes),
+  and whether the grant can be limited to `pg-prod` with an IAM condition
+  (`resource.name == "projects/<project>/instances/pg-prod"`; check the
+  exact resource name format in Google's IAM Conditions docs for Cloud SQL).
 - Whether IAP TCP forwarding needs anything enabled beyond the firewall
   rule and the IAP API (enabled in bootstrap), and the IAM role a person
   needs (`roles/iap.tunnelResourceAccessor`; project Owner already includes
@@ -89,11 +97,13 @@ Labeled estimates; check before applying.
 
 ```sh
 gcloud compute instances start pg-access --zone=us-central1-a
+# Local port 15432, not 5432, so a local PostgreSQL can't silently answer
+# instead (ssh only warns if the port is taken, and carries on).
 gcloud compute ssh pg-access --zone=us-central1-a --tunnel-through-iap \
-  --ssh-flag="-L 5432:localhost:5432"
-# in another terminal, or point DBeaver at localhost:5432 (SSL off; the
+  --ssh-flag="-L 15432:localhost:5432"
+# in another terminal, or point DBeaver at localhost:15432 (SSL off; the
 # tunnel and the proxy encrypt the hops). Don't use DBeaver's own SSH tunnel.
-psql "host=localhost port=5432 dbname=tfblog user=<you>"
+psql "host=localhost port=15432 dbname=tfblog user=<you>"
 gcloud compute instances stop pg-access --zone=us-central1-a
 ```
 
