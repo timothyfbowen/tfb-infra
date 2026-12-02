@@ -123,5 +123,5 @@ DNS on 2026-12-02.
   resolvers don't validate it. Get the DS record from
   `gcloud dns dns-keys list --zone=timothyfbowen-com` (key-signing key) and
   add it at GoDaddy, then check with `dig +dnssec` and a DNSSEC analyzer.
-  `play`'s DS record in the parent zone already works only once this
+  `play`'s DS record in the parent zone only takes effect once this
   chain exists.
