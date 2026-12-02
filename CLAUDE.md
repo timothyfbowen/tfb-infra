@@ -138,7 +138,10 @@ everything as if a hiring manager will read it. Start with `README.md` and
   `export PATH="$HOME/.docker/bin:$PATH"`, which also provides
   `docker-credential-desktop`.
 - DNS for the domain is in Cloud DNS (`timothyfbowen-com`, `live/prod`)
-  since 2026-12-02; GoDaddy is only the registrar. Records are split by
+  since 2026-12-02; GoDaddy is only the registrar. The `.com` delegation
+  has a 48-hour TTL, so resolvers may answer from GoDaddy until about
+  2026-12-04: check with `dig NS timothyfbowen.com @a.gtld-servers.net
+  +norec`, not a cached resolver. Records are split by
   owner: Workspace mail and verification in `live/prod` `dns_records`, the
   apex and `www` in `live/tfblog` (built from the domain mappings'
   `resource_records`), and `play` is its own zone delegated with NS and DS
