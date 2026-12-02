@@ -30,7 +30,8 @@ as drift.
 
 | Variable | Value |
 |---|---|
-| `DJANGO_ALLOWED_HOSTS` | The deterministic `run.app` host (computed from the project number), then `timothyfbowen.com` and `www.timothyfbowen.com`. The `run.app` host stays first: tfblog's deploy job smoke-tests the first entry |
+| `DJANGO_ALLOWED_HOSTS` | `timothyfbowen.com`, `www.timothyfbowen.com`, then the deterministic `run.app` host (computed from the project number). The bare domain is first because tfblog's deploy job smoke-tests the first entry |
+| `DJANGO_CANONICAL_HOST` | `timothyfbowen.com`: tfblog redirects `www` and the `run.app` address there (from tfblog#7; earlier code ignores it) |
 | `PGHOST`, `PGPORT` | `pg-prod`'s private IP, 5432 |
 | `PGDATABASE`, `PGUSER` | `tfblog` |
 | `PGSSLMODE` | `require` (the instance only accepts TLS) |

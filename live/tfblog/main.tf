@@ -57,16 +57,18 @@ locals {
   # have localhost defaults in tfblog's settings (PGSSLMODE is read by libpq
   # when connecting), so a missing one fails at connect time instead.
   #
-  # The run.app host stays first: tfblog's deploy job smoke-tests the first
-  # allowed host, and it's the one that works before the domain's
-  # certificates do.
+  # The bare domain is first: tfblog's deploy job smoke-tests the first
+  # allowed host, so every deploy tests the real address. The canonical host
+  # is where tfblog redirects www and the run.app address (design decision
+  # 5); code that ignores it serves every allowed host as before.
   shared_env = {
-    DJANGO_ALLOWED_HOSTS = join(",", [local.host, local.site_hosts.apex, local.site_hosts.www])
-    PGHOST               = data.google_sql_database_instance.pg.private_ip_address
-    PGPORT               = "5432"
-    PGDATABASE           = google_sql_database.this.name
-    PGUSER               = google_sql_user.this.name
-    PGSSLMODE            = "require"
+    DJANGO_ALLOWED_HOSTS  = join(",", [local.site_hosts.apex, local.site_hosts.www, local.host])
+    DJANGO_CANONICAL_HOST = local.site_hosts.apex
+    PGHOST                = data.google_sql_database_instance.pg.private_ip_address
+    PGPORT                = "5432"
+    PGDATABASE            = google_sql_database.this.name
+    PGUSER                = google_sql_user.this.name
+    PGSSLMODE             = "require"
   }
 
   secret_env = {

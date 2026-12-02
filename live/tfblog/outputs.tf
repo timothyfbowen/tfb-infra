@@ -1,6 +1,6 @@
 # What tfblog's CI needs (stored there as repo variables; identifiers only).
 output "service_url" {
-  description = "Deterministic URL; the first DJANGO_ALLOWED_HOSTS entry."
+  description = "Deterministic URL; the last DJANGO_ALLOWED_HOSTS entry."
   value       = "https://${local.host}"
 }
 
