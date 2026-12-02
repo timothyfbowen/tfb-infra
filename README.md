@@ -17,7 +17,7 @@ live/prod/        Composes the modules plus Artifact Registry for the prod envir
 live/vintagestory/  Vintage Story game server VM (docs/vintagestory/)
 live/tfblog/      The Django site on Cloud Run: its database, secrets, service, migrate job (docs/tfblog/)
 docker/vintagestory/  Vintage Story dedicated server image
-docs/             Longer docs, one folder per topic (docs/vintagestory/: the game server, docs/org-policies/); docs/to-do.md: decided work not started yet; docs/improvements.md: planned features
+docs/             Longer docs, one folder per topic (docs/vintagestory/: the game server, docs/cloudsql/, docs/tfblog/, docs/org-policies/); docs/to-do.md: decided work not started yet; docs/improvements.md: planned features
 .github/workflows CI/CD for each live/ stack (see below) and the server image
 ```
 

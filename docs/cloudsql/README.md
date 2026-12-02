@@ -47,8 +47,9 @@ There's no public IP, so a client has to be inside `vpc-prod` and carry the
   `sslmode=require`. The `/cloudsql` Unix socket is documented for the
   public-IP path, not this one.
 - **People (psql, DBeaver):** through an on-demand VM running the Cloud SQL
-  Auth Proxy, reached with an IAP tunnel. Not built yet; see
-  docs/org-policies/ for the approach.
+  Auth Proxy, reached with an IAP tunnel. Not built yet; the design and
+  checklist are in
+  [docs/to-do.md](../to-do.md#on-demand-access-vm-for-pg-prod-psql-dbeaver).
 - **Backups, restores, imports, exports** go through the Cloud SQL Admin API
   and need no network path, for example `gcloud sql backups list
   --instance=pg-prod`.
