@@ -300,8 +300,11 @@ resource "google_cloud_run_v2_job" "migrate" {
       }
 
       containers {
-        image   = local.placeholder_image
-        command = ["python", "manage.py", "migrate", "--noinput"]
+        image = local.placeholder_image
+        # Split so an execution can override just the args, e.g. tfblog's
+        # `mise run first-admin` (--args=create_invite,--admin,--expires,1h).
+        command = ["python", "manage.py"]
+        args    = ["migrate", "--noinput"]
 
         dynamic "env" {
           for_each = local.shared_env
