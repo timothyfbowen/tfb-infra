@@ -151,8 +151,11 @@ the same thing CI runs.
    tofu apply -var project_id=<id>
    ```
 4. **Migrate DNS records before delegating.** Copy every existing record for
-   the domain (Workspace MX, SPF, DKIM, DMARC, site verification) into
-   `dns_records`, apply, and compare with `dig` against the new nameservers.
+   the domain that should survive (Workspace MX, site verification, and
+   SPF, DKIM or DMARC if the domain has them) into `dns_records`, apply,
+   and compare with `dig` against the new nameservers. Records for the
+   site's own names come from its domain mappings, so the apex and `www`
+   don't resolve until those exist.
    Only then set the `name_servers` output at the registrar. Skipping this
    breaks email.
 5. **CI:** in GitHub repo settings, add variables `GCP_PROJECT_ID` and

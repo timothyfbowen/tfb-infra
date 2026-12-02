@@ -140,8 +140,11 @@ everything as if a hiring manager will read it. Start with `README.md` and
 - DNS for the domain is still at GoDaddy, except `play.timothyfbowen.com`,
   which GoDaddy delegates to its Cloud DNS subzone with four NS records. Other
   records in the Cloud DNS parent zone don't resolve publicly until the
-  domain's nameservers move, and the Workspace mail records must be migrated
-  first (README, first-time setup step 4). The parent zone already has the
+  domain's nameservers move. The Workspace mail and verification records
+  are already in `live/prod` `dns_records` (README, first-time setup step
+  4). The apex and `www` records come with tfblog's domain
+  mappings (`live/tfblog`); until then, moving the nameservers takes the
+  apex and `www` offline. The parent zone already has the
   `play` NS and DS records, so `play` keeps working through that move.
 - Run `gcloud` from inside the repo so mise activates the `tfb` gcloud
   configuration.
