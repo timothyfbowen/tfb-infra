@@ -8,10 +8,12 @@ everything as if a hiring manager will read it. Start with `README.md` and
 ## Workflow
 
 - Branch off `main` for every change; never commit to `main` directly.
-- **Ask before anything that changes real infrastructure or GitHub:** `tofu
-  apply`, `gcloud` commands that create, change or delete anything, `git
-  push`, opening PRs. Read-only commands (`tofu plan`, `gcloud ... list`,
-  `gh run view`) are fine.
+- **Push branches and open PRs without asking**, once `mise run check`
+  passes and the plans are run (below). Merging is the owner's call.
+- **Ask before anything else that changes real infrastructure or GitHub:**
+  `tofu apply`, `gcloud` commands that create, change or delete anything,
+  and GitHub settings (rulesets, repo variables). Read-only commands
+  (`tofu plan`, `gcloud ... list`, `gh run view`) are fine.
 - `bootstrap/` is only ever applied locally by the owner. CI never applies it.
   Apply it from `main` after the PR merges, so what's applied is what was
   reviewed. Exception: when the merge's own CI needs the change (e.g. a new
