@@ -39,14 +39,18 @@ locals {
   # the first site image does. CI replaces it on the first deploy.
   placeholder_image = "us-docker.pkg.dev/cloudrun/container/hello@sha256:3507f639ad4691c681838df21d75ddc440eac855f0c3cb599b733a2fa2073e63"
 
-  # Database settings shared by the service and the migrate job. psycopg
-  # reads the PG* variables (libpq); the private IP needs TLS.
-  pg_env = {
-    PGHOST     = data.google_sql_database_instance.pg.private_ip_address
-    PGPORT     = "5432"
-    PGDATABASE = google_sql_database.this.name
-    PGUSER     = google_sql_user.this.name
-    PGSSLMODE  = "require"
+  # Plain settings shared by the service and the migrate job: one map, so
+  # the job can't drift from the service. tfblog's settings read all of
+  # these at import time, so manage.py fails without any of them
+  # (DJANGO_ALLOWED_HOSTS included, even though migrate serves no requests).
+  # psycopg reads the PG* variables (libpq); the private IP needs TLS.
+  env = {
+    DJANGO_ALLOWED_HOSTS = local.host
+    PGHOST               = data.google_sql_database_instance.pg.private_ip_address
+    PGPORT               = "5432"
+    PGDATABASE           = google_sql_database.this.name
+    PGUSER               = google_sql_user.this.name
+    PGSSLMODE            = "require"
   }
 
   secret_env = {
@@ -215,13 +219,8 @@ resource "google_cloud_run_v2_service" "this" {
     containers {
       image = local.placeholder_image
 
-      env {
-        name  = "DJANGO_ALLOWED_HOSTS"
-        value = local.host
-      }
-
       dynamic "env" {
-        for_each = local.pg_env
+        for_each = local.env
         content {
           name  = env.key
           value = env.value
@@ -284,7 +283,7 @@ resource "google_cloud_run_v2_job" "migrate" {
         command = ["python", "manage.py", "migrate", "--noinput"]
 
         dynamic "env" {
-          for_each = local.pg_env
+          for_each = local.env
           content {
             name  = env.key
             value = env.value
