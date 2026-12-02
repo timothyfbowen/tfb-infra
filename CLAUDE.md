@@ -8,12 +8,17 @@ everything as if a hiring manager will read it. Start with `README.md` and
 ## Workflow
 
 - Branch off `main` for every change; never commit to `main` directly.
-- **Push branches and open PRs without asking**, once `mise run check`
-  passes and the plans are run (below). Merging is the owner's call.
+- **Push your own branches and open PRs without asking**, once `mise run
+  check` passes and `tofu plan` has run for every stack touched (below).
+  Force-pushing is fine only to rebase your own PR branch. Merging is the
+  owner's call. If a plan can't run (auth, errors) or shows a delete or
+  replace, say so and ask before pushing.
 - **Ask before anything else that changes real infrastructure or GitHub:**
-  `tofu apply`, `gcloud` commands that create, change or delete anything,
-  and GitHub settings (rulesets, repo variables). Read-only commands
-  (`tofu plan`, `gcloud ... list`, `gh run view`) are fine.
+  `tofu apply`; `gcloud` commands that create, change or delete anything;
+  triggering or re-running workflows (`gh workflow run`, `gh run rerun`),
+  which apply on `main`; deleting branches or pushing tags; and GitHub
+  settings (rulesets, repo variables). Read-only commands (`tofu plan`,
+  `gcloud ... list`, `gh run view`) are fine.
 - `bootstrap/` is only ever applied locally by the owner. CI never applies it.
   Apply it from `main` after the PR merges, so what's applied is what was
   reviewed. Exception: when the merge's own CI needs the change (e.g. a new
