@@ -58,9 +58,12 @@ locals {
   # when connecting), so a missing one fails at connect time instead.
   #
   # The bare domain is first: tfblog's deploy job smoke-tests the first
-  # allowed host, so every deploy tests the real address. The canonical host
-  # is where tfblog redirects www and the run.app address (design decision
-  # 5); code that ignores it serves every allowed host as before.
+  # allowed host (after moving traffic to the new revision), so every deploy
+  # tests the real address. The catch: on a rebuilt stack, deploys fail
+  # until the domain mappings' certificates are issued (up to 24 hours);
+  # put local.host first until then. The canonical host is where tfblog
+  # redirects www and the run.app address (serve-on-custom-domain design,
+  # decision 5); code that ignores it serves every allowed host as before.
   shared_env = {
     DJANGO_ALLOWED_HOSTS  = join(",", [local.site_hosts.apex, local.site_hosts.www, local.host])
     DJANGO_CANONICAL_HOST = local.site_hosts.apex

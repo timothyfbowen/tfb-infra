@@ -1,9 +1,10 @@
 # tfblog on Cloud Run (`live/tfblog`)
 
 The Django site (github.com/timothyfbowen/tfblog) runs on Cloud Run at
-`https://tfblog-401532697648.us-central1.run.app`, and at
-`https://timothyfbowen.com` and `https://www.timothyfbowen.com` through
-domain mappings. This stack defines
+`https://timothyfbowen.com`, through a domain mapping. `www` has its own
+mapping, and the service also answers at its `run.app` address
+(`https://tfblog-401532697648.us-central1.run.app`). With tfblog#7
+deployed, both redirect to the bare domain. This stack defines
 everything about it except which image runs. tfblog's own CI builds images
 and deploys revisions as `tfblog-deployer`; it never manages
 infrastructure. The design and its alternatives are in tfblog's
@@ -30,7 +31,7 @@ as drift.
 
 | Variable | Value |
 |---|---|
-| `DJANGO_ALLOWED_HOSTS` | `timothyfbowen.com`, `www.timothyfbowen.com`, then the deterministic `run.app` host (computed from the project number). The bare domain is first because tfblog's deploy job smoke-tests the first entry |
+| `DJANGO_ALLOWED_HOSTS` | `timothyfbowen.com`, `www.timothyfbowen.com`, then the deterministic `run.app` host (computed from the project number). The bare domain is first because tfblog's deploy job smoke-tests the first entry. On a rebuilt stack, deploys fail until the mappings' certificates are issued (up to 24 hours), so put the `run.app` host first until then |
 | `DJANGO_CANONICAL_HOST` | `timothyfbowen.com`: tfblog redirects `www` and the `run.app` address there (from tfblog#7; earlier code ignores it) |
 | `PGHOST`, `PGPORT` | `pg-prod`'s private IP, 5432 |
 | `PGDATABASE`, `PGUSER` | `tfblog` |
