@@ -81,6 +81,9 @@ locals {
     GAMESERVER_INSTANCE        = "vintagestory"
     GAMESERVER_ADDRESS         = "play.${local.domain}"
     GAMESERVER_PASSWORD_SECRET = "vintagestory-server-password"
+    # The client mods bundle and its manifest (tfblog's
+    # add-client-mods-download design); the bucket is below.
+    GAMESERVER_MODS_BUCKET = google_storage_bucket.client_mods.name
   }
 
   secret_env = {
@@ -208,6 +211,56 @@ resource "google_secret_manager_secret_iam_member" "run" {
   secret_id = each.value
   role      = "roles/secretmanager.secretAccessor"
   member    = google_service_account.run.member
+}
+
+# ---------------------------------------------------------------------------
+# Vintage Story client mods bundle, for the gamers panel's Download button
+# (tfblog's add-client-mods-download design). The owner uploads
+# vintagestory/vintagestory-client-mods.zip and vintagestory/client-mods.json
+# with docker/vintagestory/client-mods-bundle.sh --upload; the site reads the
+# manifest and hands players a V4 signed URL for the zip, valid 5 minutes.
+# ---------------------------------------------------------------------------
+
+# The name is in every signed URL players see, so it's neutral: no owner
+# name. The script defaults to it; change both together. About 50 MB:
+# storage is a fraction of a cent a month; each download is internet egress,
+# roughly half a cent (estimate, at about $0.12/GB).
+# No versioning or soft delete: the script rebuilds any version from the
+# Dockerfile's pinned mods, so old copies would only bill.
+resource "google_storage_bucket" "client_mods" {
+  name                        = "vs-client-mods-178ade"
+  location                    = var.region
+  storage_class               = "STANDARD"
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+
+  soft_delete_policy {
+    retention_duration_seconds = 0
+  }
+}
+
+# Read only: objectViewer has no create, update or delete.
+resource "google_storage_bucket_iam_member" "run_client_mods" {
+  bucket = google_storage_bucket.client_mods.name
+  role   = "roles/storage.objectViewer"
+  member = google_service_account.run.member
+}
+
+# Signing the download URL without a key: tfblog-run calls the IAM
+# Credentials API's signBlob on itself, which needs this permission on its
+# own account. serviceAccountTokenCreator would also allow minting access
+# and ID tokens; this role allows only signing.
+resource "google_project_iam_custom_role" "blob_signer" {
+  role_id     = "${local.name}BlobSigner"
+  title       = "tfblog blob signer"
+  description = "Sign blobs as a service account it's granted on (signed URLs)"
+  permissions = ["iam.serviceAccounts.signBlob"]
+}
+
+resource "google_service_account_iam_member" "run_sign_as_self" {
+  service_account_id = google_service_account.run.name
+  role               = google_project_iam_custom_role.blob_signer.id
+  member             = google_service_account.run.member
 }
 
 # ---------------------------------------------------------------------------

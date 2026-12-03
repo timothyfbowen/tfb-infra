@@ -162,6 +162,9 @@ everything as if a hiring manager will read it. Start with `README.md` and
 - Dry-run org policies only evaluate policies written while they're on, so
   an empty audit log proves nothing; test with a positive control
   (docs/org-policies/).
+- The client mods bucket (`live/tfblog`) is named in every signed download
+  URL players see, so it carries no owner name (`tfb`, `timothyfbowen`);
+  `client-mods-bundle.sh` repeats the name, so change both together.
 - Guest attributes are limited to about 10 queries a minute per VM (bursts
   under 3/s, or writes may be dropped), so `publish-state.sh` writes only
   changed values, slowly; don't speed it up or add keys per pass without
