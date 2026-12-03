@@ -72,6 +72,15 @@ locals {
     PGDATABASE            = google_sql_database.this.name
     PGUSER                = google_sql_user.this.name
     PGSSLMODE             = "require"
+
+    # The gamers panel (tfblog's add-gamer-login design, decision 3).
+    # live/vintagestory grants tfblog-run access to exactly this instance
+    # and secret; GAMESERVER_ADDRESS is what players type in the game.
+    GAMESERVER_PROJECT         = var.project_id
+    GAMESERVER_ZONE            = "us-east4-a"
+    GAMESERVER_INSTANCE        = "vintagestory"
+    GAMESERVER_ADDRESS         = "play.${local.domain}"
+    GAMESERVER_PASSWORD_SECRET = "vintagestory-server-password"
   }
 
   secret_env = {

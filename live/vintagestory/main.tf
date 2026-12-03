@@ -320,6 +320,11 @@ resource "google_compute_instance" "this" {
     block-project-ssh-keys = "true"
     google-logging-enabled = "true"
 
+    # Lets publish-state.sh report readiness and players to the website
+    # (files/publish-state.sh). Only the VM can write these; reading them
+    # takes compute.instances.getGuestAttributes.
+    enable-guest-attributes = "TRUE"
+
     user-data = templatefile("${path.module}/files/cloud-init.yaml.tftpl", {
       image           = local.image
       registry        = "${data.google_artifact_registry_repository.containers.location}-docker.pkg.dev"
@@ -329,7 +334,7 @@ resource "google_compute_instance" "this" {
       idle_minutes    = var.idle_minutes
       password_secret = google_secret_manager_secret.server_password.secret_id
       files = {
-        for f in ["vintagestory.service", "mount-world.sh", "update-dns.sh", "idle-stop.sh", "graceful-stop.sh", "mark-played.sh", "fetch-password.sh"] :
+        for f in ["vintagestory.service", "mount-world.sh", "update-dns.sh", "idle-stop.sh", "graceful-stop.sh", "mark-played.sh", "fetch-password.sh", "publish-state.sh"] :
         f => file("${path.module}/files/${f}")
       }
     })
@@ -341,4 +346,45 @@ resource "google_compute_instance" "this" {
     google_secret_manager_secret_iam_member.vm_password,
     google_dns_managed_zone_iam_member.vm,
   ]
+}
+
+# ---------------------------------------------------------------------------
+# The website's panel (tfblog's gamers app, add-gamer-login design decision
+# 6): tfblog-run, the site's runtime account, may read the VM's state and
+# guest attributes, start it, stop it (gracefully: the stop goes through
+# graceful shutdown like any other), and read the server password to show
+# the players. Nothing else: no SSH, metadata, delete or project role.
+# ---------------------------------------------------------------------------
+data "google_service_account" "tfblog_run" {
+  account_id = "tfblog-run" # live/tfblog
+}
+
+resource "google_project_iam_custom_role" "operator" {
+  role_id     = "${local.name}Operator"
+  title       = "Vintage Story operator"
+  description = "Read, start and stop the instance it's granted on"
+  permissions = [
+    "compute.instances.get",
+    "compute.instances.getGuestAttributes",
+    "compute.instances.start",
+    "compute.instances.stop",
+  ]
+}
+
+# On this instance only. No iam.serviceAccounts.actAs on vintagestory-vm:
+# Google lists only compute.instances.start and .stop for starting and
+# stopping (docs.cloud.google.com/compute/docs/instances/stop-start-instance,
+# "Required roles"); actAs is for attaching an account to an instance, at
+# creation or by reconfiguring it (docs.cloud.google.com/compute/docs/access/iam).
+resource "google_compute_instance_iam_member" "tfblog_run" {
+  instance_name = google_compute_instance.this.name
+  zone          = google_compute_instance.this.zone
+  role          = google_project_iam_custom_role.operator.id
+  member        = data.google_service_account.tfblog_run.member
+}
+
+resource "google_secret_manager_secret_iam_member" "tfblog_run_password" {
+  secret_id = google_secret_manager_secret.server_password.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = data.google_service_account.tfblog_run.member
 }

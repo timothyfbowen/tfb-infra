@@ -68,6 +68,17 @@ write_files:
       ExecStart=/bin/bash /etc/vintagestory/mark-played.sh
       # Waits for the first player, however long that takes.
       TimeoutStartSec=infinity
+  - path: /etc/systemd/system/publish-state.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Publish the server's state as guest attributes for the website
+
+      [Service]
+      EnvironmentFile=/etc/vintagestory/env
+      ExecStart=/bin/bash /etc/vintagestory/publish-state.sh
+      Restart=always
+      RestartSec=10
   - path: /etc/systemd/system/graceful-stop.service
     permissions: "0644"
     content: |
@@ -82,4 +93,4 @@ write_files:
 runcmd:
   - systemctl daemon-reload
   # --no-block: start them side by side; the game shouldn't wait on DNS.
-  - systemctl start --no-block graceful-stop.service update-dns.service vintagestory.service idle-stop.service mark-played.service
+  - systemctl start --no-block graceful-stop.service publish-state.service update-dns.service vintagestory.service idle-stop.service mark-played.service

@@ -7,7 +7,7 @@ that's stopped when nobody's playing.
 |---|---|---|
 | Server image | `docker/vintagestory/`, built by `.github/workflows/image-vintagestory.yml` | Live: `vintagestory-server:1.22.7` in Artifact Registry |
 | VM stack | `live/vintagestory/`, in `us-east4` near the players | In review |
-| Start/Stop website | The Django site's gamer pages | Planned (phase 3) |
+| Start/Stop website | The Django site's gamer pages (tfblog's `add-gamer-login`) | VM side and grants here; the panel is in review in tfblog |
 
 Until the website exists, the server is started and stopped from the command
 line: see [operations.md](operations.md).
@@ -34,6 +34,9 @@ and `containers` registry by name.
   `containers` repository and create tags there (to mark a build as
   played), write logs and metrics, and edit the `play` subzone. Nothing
   else.
+- **Website access:** the site's runtime account, `tfblog-run`, may read,
+  start and stop this one VM and read its server password; see
+  [Website panel](#website-panel).
 - **Stopping:** graceful shutdown (10 minutes), idle auto-stop (20 minutes
   without players) and a 12-hour limit per start; see
   [operations.md](operations.md#take-it-down).
@@ -41,6 +44,66 @@ and `containers` registry by name.
 **Cost** (rough, us-east4 list prices from memory): about $0.07/hour while
 running, plus about $3/month whether running or not (30 GB of disks, the
 DNS subzone, incremental snapshots).
+
+## Website panel
+
+The site's gamers panel (tfblog's `add-gamer-login` change, design decisions
+2 and 6) starts and stops the server and says when players can join. It
+needs two things from this stack.
+
+**State, as guest attributes.** `publish-state.service`
+(`live/vintagestory/files/publish-state.sh`) writes these under
+`vintagestory/` through the metadata server, from boot until the VM stops.
+Only the VM can write them; they're enabled with the
+`enable-guest-attributes` metadata key.
+
+| Key | Value |
+|---|---|
+| `state` | `starting`, or `ready` once the container is healthy (the same signal as the image's health check) |
+| `phase` | While starting: `booting` (container not running yet: image pull, world disk) or `loading` (game running, not healthy yet). Deleted once ready |
+| `players` | Established connections to the game port, the count `idle-stop.sh` stops on |
+| `player_names` | Once ready, a JSON list of in-game names, kept from this boot's join and leave lines in `server-main.log`. Published only while it matches `players`, otherwise deleted |
+| `log_tail` | While starting, a JSON list of the last 8 lines of this boot's `server-main.log`: IPv4 and IPv6 addresses replaced by `[address]`, non-ASCII characters by `?`, each cut to 160 characters. Deleted once ready |
+| `updated` | Unix time of the last pass, written last, so the site can ignore values left over from an earlier boot |
+
+Google asks for no more than 10 guest-attribute queries a minute per VM and
+bursts under 3 a second, warning that attributes being written may be
+dropped otherwise
+([guest attributes](https://docs.cloud.google.com/compute/docs/metadata/manage-guest-attributes),
+"When to use guest attributes"). The page doesn't say whether that counts
+the VM's writes, the API's reads or both. So the publisher writes only
+values that changed, half a second apart, every 15 seconds while starting
+(about 8 writes a minute) and every 30 once ready (2 to 3). Values are a
+few KB at most against a 256 KiB limit per value.
+
+Player names come from the game's own messages in VintagestoryLib 1.22.7:
+`<name> <address> joins.`, `Player <name> left.` and
+`Player <name> got removed. Reason: ...`; chat lines are skipped, so a
+player can't fake them. `/list clients` (its reply does land in
+`server-main.log`) was the alternative, but it would write a console
+command and its reply into the log every pass while people play. The
+join-line approach was chosen first and has to be confirmed with a real
+player; when it's wrong, the count check removes the names rather than
+showing wrong ones.
+
+**Access for `tfblog-run`**, all in `live/vintagestory`:
+
+- The custom role `vintagestoryOperator` (`compute.instances.get`,
+  `getGuestAttributes`, `start`, `stop`), granted on the `vintagestory`
+  instance only. No project role, no `setMetadata`, no SSH, no delete. A
+  stop from the site is the same graceful stop as `gcloud compute
+  instances stop`: the world saves.
+- No `iam.serviceAccounts.actAs` on `vintagestory-vm`: Google lists only
+  `compute.instances.start` and `stop` for starting and stopping an
+  instance
+  ([stop and start](https://docs.cloud.google.com/compute/docs/instances/stop-start-instance));
+  `actAs` is for attaching a service account to an instance, at creation
+  or by reconfiguring it.
+- `roles/secretmanager.secretAccessor` on `vintagestory-server-password`
+  only, so the panel can show the password to players.
+
+The site finds them through env vars set in `live/tfblog` (`GAMESERVER_*`).
+None of this adds cost.
 
 ## Server image
 
