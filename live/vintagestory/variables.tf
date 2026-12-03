@@ -8,6 +8,8 @@ variable "region" {
   default     = "us-east4"
 }
 
+# Also typed out in live/tfblog (GAMESERVER_ZONE), as are the instance name,
+# hostname and password secret: change them there too.
 variable "zone" {
   type    = string
   default = "us-east4-a"

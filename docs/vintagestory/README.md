@@ -59,12 +59,12 @@ Only the VM can write them; they're enabled with the
 
 | Key | Value |
 |---|---|
-| `state` | `starting`, or `ready` once the container is healthy (the same signal as the image's health check) |
+| `state` | `starting`; `ready` once the container is healthy (the same signal as the image's health check); `stopping` once the VM is shutting down |
 | `phase` | While starting: `booting` (container not running yet: image pull, world disk) or `loading` (game running, not healthy yet). Deleted once ready |
 | `players` | Established connections to the game port, the count `idle-stop.sh` stops on |
 | `player_names` | Once ready, a JSON list of in-game names, kept from this boot's join and leave lines in `server-main.log`. Published only while it matches `players`, otherwise deleted |
 | `log_tail` | While starting, a JSON list of the last 8 lines of this boot's `server-main.log`: IPv4 and IPv6 addresses replaced by `[address]`, non-ASCII characters by `?`, each cut to 160 characters. Deleted once ready |
-| `updated` | Unix time of the last pass, written last, so the site can ignore values left over from an earlier boot |
+| `updated` | Unix time of the last pass, written last and only when the pass's other writes worked, so the site can ignore values left over from an earlier boot or a failed pass |
 
 Google asks for no more than 10 guest-attribute queries a minute per VM and
 bursts under 3 a second, warning that attributes being written may be
@@ -73,8 +73,16 @@ dropped otherwise
 "When to use guest attributes"). The page doesn't say whether that counts
 the VM's writes, the API's reads or both. So the publisher writes only
 values that changed, half a second apart, every 15 seconds while starting
-(about 8 writes a minute) and every 30 once ready (2 to 3). Values are a
-few KB at most against a 256 KiB limit per value.
+(about 8 writes a minute) and every 30 once ready (2 to 3). Every 5
+minutes it writes all values again anyway, in case Google dropped one.
+Values are a few KB at most against a 256 KiB limit per value.
+
+**Stopping.** An idle stop is a poweroff from inside the VM, so the
+instance stays `RUNNING` while the world saves (up to 2 minutes).
+`publish-stopping.service` is ordered after the game, so on shutdown its
+stop runs first: it writes `state=stopping` and the publisher's loop ends.
+A shutdown during the image pull, before the game has started, skips it;
+the site then keeps showing "starting" until the instance stops.
 
 Player names come from the game's own messages in VintagestoryLib 1.22.7:
 `<name> <address> joins.`, `Player <name> left.` and
@@ -102,8 +110,11 @@ showing wrong ones.
 - `roles/secretmanager.secretAccessor` on `vintagestory-server-password`
   only, so the panel can show the password to players.
 
-The site finds them through env vars set in `live/tfblog` (`GAMESERVER_*`).
-None of this adds cost.
+The site finds them through env vars set in `live/tfblog` (`GAMESERVER_*`),
+which repeat this stack's zone, instance, hostname and secret names.
+Because this stack looks up `tfblog-run`, `live/tfblog` must be applied
+before it on a brand-new project (CI runs the two side by side: rerun
+`vintagestory` after `tfblog`'s first apply). None of this adds cost.
 
 ## Server image
 

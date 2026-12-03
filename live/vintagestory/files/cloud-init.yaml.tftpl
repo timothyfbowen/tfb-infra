@@ -77,8 +77,26 @@ write_files:
       [Service]
       EnvironmentFile=/etc/vintagestory/env
       ExecStart=/bin/bash /etc/vintagestory/publish-state.sh
-      Restart=always
+      # Not always: the loop exits 0 for good once the VM is shutting down.
+      Restart=on-failure
       RestartSec=10
+  - path: /etc/systemd/system/publish-stopping.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Tell the website the server is stopping, before the world saves
+      # Units stop in reverse start order: this one's stop runs on shutdown
+      # before vintagestory.service's, which saves the world. It isn't part
+      # of publish-state.service because that one must start before the
+      # game, to report booting while the image is pulled.
+      After=vintagestory.service
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      EnvironmentFile=/etc/vintagestory/env
+      ExecStart=/bin/true
+      ExecStop=/bin/bash /etc/vintagestory/publish-state.sh stopping
   - path: /etc/systemd/system/graceful-stop.service
     permissions: "0644"
     content: |
@@ -93,4 +111,4 @@ write_files:
 runcmd:
   - systemctl daemon-reload
   # --no-block: start them side by side; the game shouldn't wait on DNS.
-  - systemctl start --no-block graceful-stop.service publish-state.service update-dns.service vintagestory.service idle-stop.service mark-played.service
+  - systemctl start --no-block graceful-stop.service publish-state.service update-dns.service vintagestory.service publish-stopping.service idle-stop.service mark-played.service

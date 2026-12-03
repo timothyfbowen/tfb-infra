@@ -4,21 +4,29 @@
 # site reads them with instances.getGuestAttributes; nothing on the VM
 # accepts inbound requests and the VM holds no credential for the site.
 #
-#   state         starting, or ready once the container is healthy
+#   state         starting, ready once the container is healthy, or
+#                 stopping once the VM is shutting down (the world is saving)
 #   phase         while starting: booting (container not running yet) or
 #                 loading (game running, not healthy yet)
 #   players       established connections to the game port (idle-stop.sh)
 #   player_names  JSON list of in-game names, only while it matches players
 #   log_tail      while starting: JSON list of this boot's last log lines,
 #                 addresses masked, each cut short
-#   updated       Unix time of the last pass, written last
+#   updated       Unix time of the last pass, written last and only when
+#                 the pass's other writes all worked
+#
+# `publish-state.sh stopping` is publish-stopping.service's stop command:
+# on shutdown it runs before the game's stop, so the site stops inviting
+# players while the world saves. The VM still shows RUNNING then (an idle
+# stop is a poweroff from inside), so the site can't tell from the instance.
 #
 # Google asks for at most 10 guest-attribute queries a minute per VM and
 # bursts under 3 a second, or attributes being written "might arbitrarily
 # be removed" (docs.cloud.google.com/compute/docs/metadata/manage-guest-attributes,
 # "When to use guest attributes"). So only changed values are written,
 # half a second apart, and passes are slow: about 8 writes a minute while
-# starting (updated + log_tail), 2 to 3 once ready.
+# starting (updated + log_tail), 2 to 3 once ready. Values are written
+# again every 5 minutes anyway, in case one was dropped.
 set -uo pipefail
 
 base=http://metadata.google.internal/computeMetadata/v1/instance/guest-attributes/vintagestory
@@ -28,6 +36,11 @@ starting_interval=15
 ready_interval=30
 tail_lines=8
 max_chars=160
+refresh_seconds=300
+# The stop command and the loop take turns (flock), and the loop ends for
+# good once the stop command has left this marker (/run is cleared on boot).
+lock=/run/vintagestory/publish-state.lock
+stopping_marker=/run/vintagestory/publish-state.stopping
 
 # What was last written for each key ("-" for deleted), so unchanged values
 # aren't written again. Empty at start, so every key is written or deleted
@@ -52,14 +65,15 @@ request() { # method key [value]; the value goes on stdin, never parsed by curl
   return 1
 }
 
+# put and del clear pass_ok on failure, so the pass doesn't write updated.
 put() {
   [[ ${written[$1]-} == "v:$2" ]] && return 0
-  request PUT "$1" "$2" && written[$1]="v:$2"
+  if request PUT "$1" "$2"; then written[$1]="v:$2"; else pass_ok=0; fi
 }
 
 del() {
   [[ ${written[$1]-} == "-" ]] && return 0
-  request DELETE "$1" && written[$1]="-"
+  if request DELETE "$1"; then written[$1]="-"; else pass_ok=0; fi
 }
 
 # Established TCP connections to the game port (same check as idle-stop.sh).
@@ -131,9 +145,42 @@ player_names() {
     END { for (n in names) print n }' | sort
 }
 
+mkdir -p /run/vintagestory
+exec 9>"$lock"
+
+if [[ ${1-} == stopping ]]; then
+  flock 9
+  touch "$stopping_marker"
+  pass_ok=1
+  put state stopping
+  del phase
+  del log_tail
+  del player_names
+  ((pass_ok)) && request PUT updated "$(date +%s)"
+  echo "State: stopping"
+  exit 0
+fi
+
 echo "Publishing server state to guest attributes ($base)"
 last_state=""
+last_refresh=$(date +%s)
 while true; do
+  flock 9
+  if [[ -e $stopping_marker ]]; then
+    echo "Shutting down: stopping left to the stop command"
+    exit 0
+  fi
+
+  # Forget what was written (deletions stay done), so every value is written
+  # again: Google may drop a value, and nothing else would put it back.
+  if (($(date +%s) - last_refresh >= refresh_seconds)); then
+    for key in "${!written[@]}"; do
+      [[ ${written[$key]} == v:* ]] && unset "written[$key]"
+    done
+    last_refresh=$(date +%s)
+  fi
+
+  pass_ok=1
   count=$(players)
   case $(container) in
     healthy) state=ready phase="" ;;
@@ -160,8 +207,10 @@ while true; do
     put log_tail "$(log_tail)"
     del player_names
   fi
-  # Always written, so the site can tell a live publisher from a stale one.
-  request PUT updated "$(date +%s)"
+  # Written last, so the site can tell a live publisher from a stale one;
+  # skipped after a failed write, so stale values never look fresh.
+  ((pass_ok)) && request PUT updated "$(date +%s)"
+  flock -u 9
 
   if [[ $state == ready ]]; then sleep "$ready_interval"; else sleep "$starting_interval"; fi
 done

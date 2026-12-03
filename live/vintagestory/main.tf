@@ -17,6 +17,8 @@ data "google_artifact_registry_repository" "containers" {
 }
 
 locals {
+  # Names the instance and the password secret, which live/tfblog's
+  # GAMESERVER_* settings repeat.
   name      = "vintagestory"
   fqdn      = "${var.hostname}.${var.domain_name}."
   image     = "${data.google_artifact_registry_repository.containers.location}-docker.pkg.dev/${var.project_id}/${data.google_artifact_registry_repository.containers.repository_id}/vintagestory-server:${var.image_tag}"
