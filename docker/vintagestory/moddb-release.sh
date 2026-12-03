@@ -69,6 +69,6 @@ echo "Tested game versions: $tags"
 # Players need it unless requiredOnClient is false or side is server. Unset
 # means true. (jq's // can't be used here: it treats false as missing.)
 if [[ $(jq -r '([.requiredOnClient, .RequiredOnClient] | any(. == false)) or ([.side, .Side] | any(ascii_downcase? == "server"))' <<<"$modinfo" 2>/dev/null) != "true" ]]; then
-  echo "Players need it too: add it to docs/vintagestory/client-mods.md"
+  echo "Players need it too: after deploying, run client-mods-bundle.sh --upload"
 fi
 echo "modinfo: $(jq -c '{modid: (.modid // .ModID), side: (.side // .Side), requiredOnClient, dependencies: (.dependencies // .Dependencies)}' <<<"$modinfo" 2>/dev/null || echo 'unreadable (may be JSON5)')"

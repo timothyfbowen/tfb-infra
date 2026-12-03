@@ -29,3 +29,8 @@ output "runtime_service_account" {
 output "deployer_service_account" {
   value = data.google_service_account.deployer.email
 }
+
+output "client_mods_bucket" {
+  description = "Private bucket for the Vintage Story client mods bundle (docker/vintagestory/client-mods-bundle.sh --upload)."
+  value       = google_storage_bucket.client_mods.name
+}
