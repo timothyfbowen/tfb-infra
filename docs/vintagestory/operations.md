@@ -92,9 +92,15 @@ gcloud compute instances describe "$VM" --zone "$ZONE" --format='value(status)'
 gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap \
   --command 'sudo docker logs -f --tail 50 vintagestory'
 
-# The VM's own services (game, idle-stop, graceful-stop, mark-played, update-dns, world-disk)
+# The VM's own services (game, idle-stop, graceful-stop, mark-played,
+# publish-state, update-dns, world-disk)
 gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap \
-  --command 'sudo systemctl status vintagestory idle-stop graceful-stop mark-played update-dns world-disk'
+  --command 'sudo systemctl status vintagestory idle-stop graceful-stop mark-played publish-state update-dns world-disk'
+
+# What the website sees: state, players, and while starting the phase and
+# log tail (README.md#website-panel)
+gcloud compute instances get-guest-attributes "$VM" --zone "$ZONE" \
+  --query-path=vintagestory/
 ```
 
 ## Logs

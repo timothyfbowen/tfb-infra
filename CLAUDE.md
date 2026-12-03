@@ -162,6 +162,11 @@ everything as if a hiring manager will read it. Start with `README.md` and
 - Dry-run org policies only evaluate policies written while they're on, so
   an empty audit log proves nothing; test with a positive control
   (docs/org-policies/).
+- Guest attributes are limited to about 10 queries a minute per VM (bursts
+  under 3/s, or writes may be dropped), so `publish-state.sh` writes only
+  changed values, slowly; don't speed it up or add keys per pass without
+  recounting. The grants on the VM for the site's `tfblog-run` live in
+  `live/vintagestory`, not `live/tfblog`.
 
 ## Keeping this file current
 

@@ -47,6 +47,9 @@ jobs:
   # Stacks wait for the static checks on PRs (check is skipped otherwise).
   # They don't depend on each other: each only reads foundation resources
   # that already exist. If a change needs both, merge the foundation first.
+  # One exception: vintagestory grants tfblog's runtime account access to
+  # the VM, so on a brand-new project its first run fails until tfblog has
+  # applied once; rerun it then.
   prod:
     needs: check
     if: ${{ !cancelled() && needs.check.result != 'failure' }}
