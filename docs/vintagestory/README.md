@@ -167,7 +167,7 @@ column): players download them as one bundle from the site's gamers panel
 
 | Mod | Version | Players need it | What it does |
 |---|---|---|---|
-| [Terra Prety](https://mods.vintagestory.at/terraprety) | 7.11.1 | No | Landscape overhaul: continents, coastlines, islands, tall mountain ranges |
+| [Terra Prety](https://mods.vintagestory.at/terraprety) | 7.11.2-pre.1 | No | Landscape overhaul: continents, coastlines, islands, tall mountain ranges |
 | [Algernon's Watersheds](https://mods.vintagestory.at/algernonswatersheds) | 7.0.6 | Yes | Streams, rivers, erosion, groundwater; made to pair with Terra Prety |
 | [BetterRuins](https://mods.vintagestory.at/betterruins) | 0.6.5 | Yes | 600+ structures: ruins, villages, story locations |
 | [From Golden Combs](https://mods.vintagestory.at/fromgoldencombs) | 2.1.0 | Yes | Deeper beekeeping: ceramic and Langstroth hives, pollination boosts crops |
@@ -178,6 +178,28 @@ column): players download them as one bundle from the site's gamers panel
 | [Sickle [Mold Update]](https://mods.vintagestory.at/show/mod/79152) | 1.1.0 | Yes | Sickles for gathering wild crops, reeds, flowers and mushrooms |
 | [Shelf Obsessed](https://mods.vintagestory.at/shelfobsessed) | 2.2.2 | Yes | More items fit on shelves, display cases and racks |
 | [Visible Ores And Minerals](https://mods.vintagestory.at/visibleoresandminerals) | 1.4.3 | Yes | Ore blocks show 3D ore bits, so ores are easy to spot. Visual only |
+| [Aldi's Classes](https://mods.vintagestory.at/aldiclasses) | 2.4.5 | Yes | Character classes (needs Expanded Matter) |
+| [Attribute Rendering Library](https://mods.vintagestory.at/attributerenderinglibrary) | 3.2.0 | Yes | Library for item and block variants (Notice Board needs it) |
+| [BedSpawn](https://mods.vintagestory.at/bedspawn) | 1.7.1 | Yes | Sleeping in a bed sets your return point |
+| [Butchering](https://mods.vintagestory.at/butchering) | 1.14.3 | Yes | More steps to processing animals, for more yield |
+| [QP's Chisel Tools](https://mods.vintagestory.at/chiseltools) | 1.17.9 | Yes | Tools that make chiseling in survival practical |
+| [CommonLib-Forked](https://mods.vintagestory.at/commonlibforked) | 2.8.1 | Yes | Library (Stone Quarry Forked needs it) |
+| [Expanded Matter](https://mods.vintagestory.at/em) | 3.8.3 | Yes | Library of ore, material and item variants (Aldi's Classes needs it) |
+| [Salty's Falling Trees](https://mods.vintagestory.at/fallingtrees) | 0.5.2 | Yes | Chopped trees fall over physically |
+| [Firepits Show Fuel](https://mods.vintagestory.at/show/mod/38034) | 2.0.2 | Yes | Firepits show the fuel they're burning |
+| [Food Shelves](https://mods.vintagestory.at/foodshelves) | 3.1.1 | Yes | Shelves and storage for food |
+| [Herbarium](https://mods.vintagestory.at/herbarium) | 1.4.4 | Yes | Plant library (Wildcraft: Fruits and Nuts needs it) |
+| [Millwright](https://mods.vintagestory.at/millwright) | 1.3.5 | Yes | Better windmills, rotors, axles and brakes |
+| [(Not Only) Spear Expansion](https://mods.vintagestory.at/show/mod/11264) | 0.4.1 | Yes | Spears, pikes and other vanilla-style weapons |
+| [Notice Board](https://mods.vintagestory.at/noticeboard) | 3.0.5 | Yes | Boards to post and read notes for other players |
+| [Overhaul lib legacy compatibility](https://mods.vintagestory.at/overhaulliblegacycompat) | 1.2.17 | Yes | Compatibility library for firearms, crossbows and Combat Overhaul |
+| [Primitive Survival](https://mods.vintagestory.at/primitivesurvival) | 5.1.4 | Yes | Fishing, trapping, irrigation, smokers and more |
+| [Rivers](https://mods.vintagestory.at/rivers) | 5.0.3 | Yes | Worldgen: large flowing rivers out to the ocean; Watersheds' streams feed into them |
+| [Shipwright](https://mods.vintagestory.at/shipwright) | 1.5.1 | Yes | Sailed and rowed boats |
+| [Stone Quarry: Forked](https://mods.vintagestory.at/show/mod/47429) | 3.5.3 | Yes | Quarries that yield stone slabs |
+| [Tankards, Goblets and More!](https://mods.vintagestory.at/tankardsandgoblets) | 1.4.4 | Yes | Tankards, goblets and other drinking vessels |
+| [VS Roofing](https://mods.vintagestory.at/vsroofing) | 2.1.2 | Yes | Gridless roof building |
+| [Wildcraft: Fruits and Nuts](https://mods.vintagestory.at/wildcraftfruit) | 1.5.0 | Yes | Over 200 fruit, berry and nut plants for different climates |
 
 **Adding or changing a mod:**
 
