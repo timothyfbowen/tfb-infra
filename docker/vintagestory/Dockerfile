@@ -117,7 +117,10 @@ ADD --chmod=0644 --checksum=sha256:f6c05081211c0eacce21d90965625961bcb63c7cb434b
     /opt/vintagestory-mods/visible-ores-and-minerals-v1_4_3.zip
 
 # The rest were added with the second world (2026-12-04), from the players'
-# chosen mod list. Every file matched the ModDB's for its version.
+# chosen mod list. Every file matched the ModDB's for its version. Left out
+# of that list: Overhaul lib legacy compat (Combat Overhaul's library).
+# Nothing here needs it (Alchemy's Combat Overhaul support is optional), and
+# its recipes for Armory Fork's parts error at load.
 
 # Aldi's Classes 2.4.5: https://mods.vintagestory.at/aldiclasses
 # Players need it too. Character classes. Needs Expanded Matter.
