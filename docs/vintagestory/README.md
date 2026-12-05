@@ -192,7 +192,6 @@ column): players download them as one bundle from the site's gamers panel
 | [Millwright](https://mods.vintagestory.at/millwright) | 1.3.5 | Yes | Better windmills, rotors, axles and brakes |
 | [(Not Only) Spear Expansion](https://mods.vintagestory.at/show/mod/11264) | 0.4.1 | Yes | Spears, pikes and other vanilla-style weapons |
 | [Notice Board](https://mods.vintagestory.at/noticeboard) | 3.0.5 | Yes | Boards to post and read notes for other players |
-| [Overhaul lib legacy compatibility](https://mods.vintagestory.at/overhaulliblegacycompat) | 1.2.17 | Yes | Compatibility library for firearms, crossbows and Combat Overhaul |
 | [Primitive Survival](https://mods.vintagestory.at/primitivesurvival) | 5.1.4 | Yes | Fishing, trapping, irrigation, smokers and more |
 | [Rivers](https://mods.vintagestory.at/rivers) | 5.0.3 | Yes | Worldgen: large flowing rivers out to the ocean; Watersheds' streams feed into them |
 | [Shipwright](https://mods.vintagestory.at/shipwright) | 1.5.1 | Yes | Sailed and rowed boats |

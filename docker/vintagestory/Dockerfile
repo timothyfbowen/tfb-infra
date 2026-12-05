@@ -210,13 +210,6 @@ ADD --chmod=0644 --checksum=sha256:c61a5f6bc193873cc682039ea51646e0e8f1f7a576a34
     "https://moddbcdn.vintagestory.at/NoticeBoard_3.0.5_52113cf0354948432b7cf2a6c1a7737c.zip?dl=NoticeBoard_3.0.5.zip" \
     /opt/vintagestory-mods/NoticeBoard_3.0.5.zip
 
-# Overhaul lib legacy compatibility 1.2.17: https://mods.vintagestory.at/overhaulliblegacycompat
-# Players need it too. Compatibility library (firearms, crossbows, Combat
-# Overhaul).
-ADD --chmod=0644 --checksum=sha256:ff2ffa8514825c4a6a681d28565cef4b0c60252acfb574dc6349d870afeee4fa \
-    "https://moddbcdn.vintagestory.at/overhaulliblegacycom_93f98de36b374f5e5a7d14d10e27c4b8.zip?dl=overhaulliblegacycompat_1.2.17.zip" \
-    /opt/vintagestory-mods/overhaulliblegacycompat_1.2.17.zip
-
 # Primitive Survival 5.1.4: https://mods.vintagestory.at/primitivesurvival
 # Players need it too. Fishing, trapping, irrigation, smokers and more.
 ADD --chmod=0644 --checksum=sha256:9a107b107dada0f12e423533222c6541874fb646d0e263f75c211e37a28fa379 \
