@@ -252,7 +252,8 @@ following Terra Prety's recommendations:
 | World map | Colorful, not parchment | `colorAccurateWorldmap: "true"` |
 | Prospecting pick | Exact search, 8-block radius (Standard: 6) | `propickNodeSearchRadius: "8"` |
 | Fire spread | Off | `allowFireSpread: "false"` |
-| Falling blocks | Off: nothing falls, so block gravity has no effect | `allowFallingBlocks: "false"` |
+| Falling blocks | On: unsupported sand and gravel fall (Falling Trees needs this; it builds on the game's falling blocks) | `allowFallingBlocks: "true"` |
+| Block gravity | Sand and gravel only: soil, forest floor, peat and snow stay put, so stream banks hold (Watersheds warns that soil gravity breaks its streams). The game's default; set so it can't drift | `blockGravity: "sandgravel"` |
 | Days per month | 12 (9.6 real hours; default 9) | `daysPerMonth: "12"` |
 | Grace timer | 3 days before monsters spawn (default none) | `graceTimer: "3"` |
 
@@ -263,6 +264,12 @@ play style preset, which sets `polarEquatorDistance` 100000,
 and `temporalStormSleeping` 0 among others. Our values override the preset
 (checked in a running world, and by the smoke test); everything else is the
 preset or the game's default.
+Which blocks fall: sand, gravel and other loose blocks have a falling
+behavior of their own; soil, forest floor, peat and snow blocks get one only
+when `blockGravity` is `sandgravelsoil` (the game's
+`assets/survival/patches/fallingblocks.json`). Falling needs
+`allowFallingBlocks` on either way; cave-ins (`caveIns`) are separate and
+off by default.
 
 **Current world:** created 2026-11-29 with build `1.22.7-b7a9d40`, seed
 **1401101772** (random; read with `/info seed`). Same seed, settings and
