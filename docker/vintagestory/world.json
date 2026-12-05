@@ -13,7 +13,8 @@
       "colorAccurateWorldmap": "true",
       "propickNodeSearchRadius": "8",
       "allowFireSpread": "false",
-      "allowFallingBlocks": "false",
+      "allowFallingBlocks": "true",
+      "blockGravity": "sandgravel",
       "daysPerMonth": "12",
       "graceTimer": "3"
     }

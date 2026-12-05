@@ -165,6 +165,11 @@ everything as if a hiring manager will read it. Start with `README.md` and
 - The client mods bucket (`live/tfblog`) is named in every signed download
   URL players see, so it carries no owner name (`tfb`, `timothyfbowen`);
   `client-mods-bundle.sh` repeats the name, so change both together.
+- The ModDB API's `/api/mod/<x>` also matches other mods' mod id strings:
+  `bedspawn` returned "OPets.de bedspawn", not the mod at
+  mods.vintagestory.at/bedspawn. `moddb-release.sh` resolves URL aliases and
+  `/show/mod/<n>` asset ids through the full `/api/mods` list first; check
+  the printed mod name either way.
 - Guest attributes are limited to about 10 queries a minute per VM (bursts
   under 3/s, or writes may be dropped), so `publish-state.sh` writes only
   changed values, slowly; don't speed it up or add keys per pass without

@@ -17,21 +17,24 @@ want=${2:-}
 game_version=$(sed -n 's/^ARG VS_VERSION=//p' "$(dirname "$0")/Dockerfile" | head -1)
 
 api=https://mods.vintagestory.at/api
-# /api/mod/<x> takes a mod id or most URL aliases. A number from a
-# /show/mod/<n> link is an asset id, which can equal some other mod's id, so
-# numbers are looked up as asset ids first; aliases the API doesn't resolve
-# (e.g. algernonswatersheds) are looked up in the full list too.
+# Resolve to a numeric mod id through the full list, where each field means
+# one thing. /api/mod/<x> alone is ambiguous: it also matches other mods'
+# mod id strings, so "bedspawn" returned "OPets.de bedspawn" rather than the
+# mod at mods.vintagestory.at/bedspawn, and a number from a /show/mod/<n>
+# link is an asset id, which can equal some other mod's id.
 lookup() {
-  curl -sSf "$api/mods" | jq -r --arg a "$1" --arg f "$2" '.mods[] | select((.[$f] | tostring) == $a) | .modid' | head -1
+  jq -r --arg a "$1" --arg f "$2" '.mods[] | select((.[$f] | tostring) == $a) | .modid' <<<"$all" | head -1
 }
-id=""
-[[ "$mod" =~ ^[0-9]+$ ]] && id=$(lookup "$mod" assetid)
-info=$(curl -sS "$api/mod/${id:-$mod}")
-if [[ $(jq -r '.statuscode' <<<"$info" 2>/dev/null) != "200" ]]; then
+all=$(curl -sSf "$api/mods")
+if [[ "$mod" =~ ^[0-9]+$ ]]; then
+  id=$(lookup "$mod" assetid)
+  id=${id:-$mod} # else a mod id
+else
   id=$(lookup "$mod" urlalias)
-  [[ -n "$id" ]] || { echo "ModDB has no mod '$mod'" >&2; exit 1; }
-  info=$(curl -sSf "$api/mod/$id")
+  id=${id:-$mod} # else let the API try (e.g. a mod id string)
 fi
+info=$(curl -sS "$api/mod/$id")
+[[ $(jq -r '.statuscode' <<<"$info" 2>/dev/null) == "200" ]] || { echo "ModDB has no mod '$mod'" >&2; exit 1; }
 
 if [[ -n "$want" ]]; then
   release=$(jq -e --arg v "$want" '.mod.releases[] | select(.modversion == $v)' <<<"$info") \
