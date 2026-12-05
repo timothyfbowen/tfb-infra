@@ -7,6 +7,7 @@
 #   - server.json and the server password are applied, the password never
 #     shows up in the logs, and without a password the server won't start;
 #   - a docker stop saves the world and shuts down cleanly.
+#   - the log has no errors, except known ones accepted in known_errors.
 #
 #   docker/vintagestory/smoke-test.sh <image> [timeout-seconds]
 #
@@ -150,9 +151,28 @@ if grep -qF "$password" <<<"$container_log"; then
   fail "the server password appears in the container log"
 fi
 
-# Errors anywhere in this run's log, including from the queries above.
+# Errors anywhere in this run's log, including from the queries above,
+# except known ones accepted on purpose (extended regexes, as narrow as
+# possible). The game skips a patch that fails; it never stops the server.
+known_errors=(
+  # Firepits Show Fuel 2.0.2: its fuel texture patches add to the firepit's
+  # texturesByType, which its own aa-firepit.json patch creates, and the game
+  # doesn't always apply that one first (which fuels fail varies by setup;
+  # reported on its ModDB page). The fuel shows its default look instead.
+  'in firepitsshowfuel:patches/patch-[a-z-]+\.json failed because supplied path /texturesByType/'
+  # Aldi's Classes 2.4.5: one crop drop bonus doesn't match 1.22.7's
+  # pineapple; the class just gets no bonus on pineapple.
+  'in aldiclasses:patches/cropsdroprate/survival-blocktypes-plant-crop-pineapple\.json failed because supplied path /dropsByType/'
+)
 log=$(docker exec "$name" cat /data/Logs/server-main.log)
-if grep -F '[Error]' <<<"$log"; then
+errors=$(grep -F '[Error]' <<<"$log" || true)
+for known in "${known_errors[@]}"; do
+  errors=$(grep -vE "$known" <<<"$errors" || true)
+done
+accepted=$(grep -cF '[Error]' <<<"$log" || true)
+echo "Known errors accepted: $((accepted - $(grep -cF '[Error]' <<<"$errors" || true)))"
+if [[ -n "$errors" ]]; then
+  echo "$errors"
   fail "errors in server-main.log"
 fi
 

@@ -144,7 +144,8 @@ non-root user. World, config, logs and mods live in `/data`.
   [operations.md](operations.md#deploying-a-new-image-game-update-mod-change-base-image-patch).
 - **CI** (`.github/workflows/image-vintagestory.yml`): PRs build, scan and
   smoke-test (`smoke-test.sh`: a fresh world boots healthy, every mod loads,
-  `world.json` is applied, a stop saves cleanly); `main` also pushes
+  `world.json` is applied, a stop saves cleanly, and the log has no errors
+  beyond the known, explained ones in its `known_errors`); `main` also pushes
   `:<version>-<commit>` and `:<version>` (newest build) to Artifact Registry
   as `image-publisher`, which can write to the `containers` repository only.
   Accepted scan findings are in `docker/vintagestory/.trivyignore`, each with
