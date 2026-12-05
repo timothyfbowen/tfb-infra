@@ -271,6 +271,12 @@ when `blockGravity` is `sandgravelsoil` (the game's
 `allowFallingBlocks` on either way; cave-ins (`caveIns`) are separate and
 off by default.
 
-**Current world:** created 2026-11-29 with build `1.22.7-b7a9d40`, seed
-**1401101772** (random; read with `/info seed`). Same seed, settings and
+**Current world:** the second, created 2026-12-05 with build
+`1.22.7-f185f9f` (the players' 32 mods, sand and gravel gravity), seed
+**83955706** (random; read with `/info seed`). Same seed, settings and
 worldgen mods regenerate the same terrain, not what's been built.
+
+**First world:** created 2026-11-29 with build `1.22.7-b7a9d40`, seed
+1401101772, 11 mods. Its last state is in the snapshot
+`vintagestory-world-20261204-2240-world1-final`, kept until deleted.
+Restoring it needs a build with its mods (the registry keeps played builds).
