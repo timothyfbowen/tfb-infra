@@ -36,7 +36,7 @@ variable "machine_type" {
 variable "image_tag" {
   description = "Exact vintagestory-server build to run, <game version>-<commit> (from the image workflow's run summary). Snapshot the world before changing it; takes effect on the next start."
   type        = string
-  default     = "1.22.7-56fb247" # PR #11: + Visible Ores And Minerals
+  default     = "1.22.7-f185f9f" # PR #33: the second world's 32 mods
 }
 
 variable "world_disk_size_gb" {
