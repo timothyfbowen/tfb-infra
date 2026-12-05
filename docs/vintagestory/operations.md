@@ -241,8 +241,9 @@ worldgen mods or `world.json`:
 
 1. Snapshot the world disk (Backups below), even if you don't plan to keep
    the old world.
-2. Start the VM, stop the game, and remove the old world, its mod configs,
-   the world cache and `serverconfig.json`. Removing the config means the
+2. Start the VM, stop the game, and remove the old world, its mod configs
+   and mod data (`ModData/<world id>/`, e.g. Watersheds' stream maps), the
+   world cache and `serverconfig.json`. Removing the config means the
    new world gets exactly `world.json` plus the game's defaults, with
    nothing left over from the old one. Player roles (admins) are kept:
    they're in `Playerdata/`. The password and `server.json` settings are
@@ -251,7 +252,7 @@ worldgen mods or `world.json`:
    gcloud compute ssh "$VM" --zone "$ZONE" --tunnel-through-iap --command \
      'sudo systemctl stop vintagestory idle-stop mark-played &&
       cd /mnt/disks/world/data &&
-      sudo rm -rf Saves ModConfig Cache serverconfig.json &&
+      sudo rm -rf Saves ModConfig ModData Cache serverconfig.json &&
       sudo systemctl poweroff'
    ```
 3. If this goes with an image change, deploy it now (above).
