@@ -271,12 +271,39 @@ worldgen mods or `world.json`:
 
 The world disk is snapshotted daily at 08:00 UTC and snapshots are kept for
 14 days, including after the disk is deleted. Take one by hand before risky
-changes such as adding mods:
+changes such as adding mods.
+
+**Take it with the VM stopped.** The disk can be snapshotted while the game
+runs, but the snapshot then holds whatever was on disk at that moment, not
+the game's last save: it may catch a save half-written. A VM stopped the
+usual way (not `--no-graceful-shutdown`) has run the game's `/stop`, which
+saves the world (graceful shutdown, above), so the snapshot holds a
+complete save. The VM doesn't need to be
+running: the disk stays in place while it's stopped.
+
+Manual snapshots are labeled `kind=manual` and say why they were taken.
+The schedule deletes only its own snapshots, so these are kept until
+someone deletes them; the label and description are how you'll know later
+which ones still matter:
 
 ```sh
 gcloud compute disks snapshot vintagestory-world --zone "$ZONE" \
-  --snapshot-names "vintagestory-world-$(date +%Y%m%d-%H%M)"
+  --snapshot-names "vintagestory-world-$(date +%Y%m%d-%H%M)-<short-reason>" \
+  --labels kind=manual \
+  --description "<why: what's about to change, which world, build or seed>"
 ```
+
+For example `vintagestory-world-20261204-2240-world1-final`, described as
+"Last state of the first world (seed 1401101772, created 2026-11-29)
+before starting the second world". List them with:
+
+```sh
+gcloud compute snapshots list --filter "labels.kind=manual" \
+  --format "table(name, creationTimestamp, description)"
+```
+
+Snapshots from before this convention (2026-12-06) aren't labeled: they're
+the ones not auto-created by the schedule (`autoCreated` false).
 
 ## Removing the server entirely
 
