@@ -4,7 +4,7 @@
 # The image is for our private Artifact Registry only; don't publish it
 # publicly (it contains the game's server binaries).
 
-ARG DOTNET_RUNTIME=mcr.microsoft.com/dotnet/runtime:10.0-noble@sha256:0a0e20d12b84b081fb737fddb92d8d205edce9ac2dc62796d2aab30f03804498
+ARG DOTNET_RUNTIME=mcr.microsoft.com/dotnet/runtime:10.0-noble@sha256:521b9fe16b7ddb58d74c6b8c2a9a5cce1c1b75cfa9a76a51086a88362a10f4d8
 
 # --- fetch and unpack the server ---------------------------------------------
 FROM ${DOTNET_RUNTIME} AS fetch
