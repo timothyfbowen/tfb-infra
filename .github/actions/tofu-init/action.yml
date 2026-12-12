@@ -20,7 +20,7 @@ runs:
         # Same pin as the workflows (see tofu.yml): unpinned, the action
         # takes the newest mise.
         # renovate: datasource=github-releases depName=jdx/mise
-        version: 2026.12.0
+        version: 2026.12.7
 
     - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
       with:
