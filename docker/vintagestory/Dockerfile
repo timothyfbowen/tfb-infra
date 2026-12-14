@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.29
 #
 # Vintage Story dedicated server, built from the official release tarball.
 # The image is for our private Artifact Registry only; don't publish it
