@@ -1,6 +1,6 @@
 # Pinned tool versions, shared by local dev and CI. Run `mise install`.
 [tools]
-opentofu = "1.13.11"
+opentofu = "1.13.12"
 tflint = "0.66.0"
 trivy = "0.77.0"
 
